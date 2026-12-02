@@ -706,7 +706,7 @@ const MouseOverlay = ({ activeButtons, scrollDirection, settings, mousePos }: { 
   );
 };
 
-const createBrowserEventsProvider = (mouseTimeoutRef: React.MutableRefObject<NodeJS.Timeout | null>): InputProvider => ({
+const createBrowserEventsProvider = (): InputProvider => ({
   connect: (controller) => {
     const handleKeyDown = (e: KeyboardEvent) => controller.pressKey(e.code);
     const handleKeyUp = (e: KeyboardEvent) => controller.releaseKey(e.code);
@@ -714,15 +714,7 @@ const createBrowserEventsProvider = (mouseTimeoutRef: React.MutableRefObject<Nod
     const handleMouseUp = (e: MouseEvent) => controller.releaseMouseButton(e.button);
     const handleWheel = (e: WheelEvent) => controller.pulseScroll(e.deltaY < 0 ? 'up' : 'down');
     const handleMouseMove = (e: MouseEvent) => {
-      if (mouseTimeoutRef.current) {
-        clearTimeout(mouseTimeoutRef.current);
-      }
-
       controller.updateMousePos(e.clientX / window.innerWidth, e.clientY / window.innerHeight);
-
-      mouseTimeoutRef.current = setTimeout(() => {
-        controller.updateMousePos(0.5, 0.5);
-      }, 100);
     };
     const preventContextMenu = (e: MouseEvent) => e.preventDefault();
 
@@ -900,7 +892,6 @@ export default function App() {
   const [externalConnectionStatus, setExternalConnectionStatus] = useState<InputConnectionStatus>('disabled');
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const mouseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // RGB Animation Logic (CSS Variable based for performance)
   useEffect(() => {
@@ -1005,7 +996,7 @@ export default function App() {
       return;
     }
 
-    const browserProvider = createBrowserEventsProvider(mouseTimeoutRef);
+    const browserProvider = createBrowserEventsProvider();
     return browserProvider.connect(inputController);
   }, [inputController, externalConnectionStatus, settings.inputMode]);
 
