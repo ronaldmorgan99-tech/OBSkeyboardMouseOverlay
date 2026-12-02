@@ -231,3 +231,29 @@ npm run tauri build
 ```
 
 The packaged desktop artifacts are written to `src-tauri/target/release/bundle/`.
+
+## CS2 mouse trail and equipped weapon (OBS on Windows)
+
+This copy adds a real relative-motion trail. Moving is enough to start the trail; the portions drawn with the left button held turn pink. The view automatically scales to fit the stroke. After a pause it holds briefly then fades over three seconds; the next stroke starts at center without a line connecting it to the old stroke.
+
+1. On the Windows PC running CS2 and OBS, install Node.js 24 and Python 3.10 or newer. From this project folder, run `npm ci` then `npm run build`.
+2. In Steam, use **CS2 → Manage → Browse local files**. From that game folder, find `game\csgo\cfg`. In PowerShell, run `py companion/server.py --install-gsi "C:\path\to\Counter-Strike Global Offensive\game\csgo\cfg"`. This writes the matching GSI file with a local token. Restart CS2 if already running.
+3. Double-click `start-obs-overlay.cmd` or run `py companion/server.py`. Leave that terminal open while streaming. Look for “Windows mouse input ready.”
+4. In OBS, add a **Browser Source**, uncheck **Local file**, and paste `http://127.0.0.1:4457/?mode=overlay&transparent=1&companion=1`. Start at 1560×650, 60 FPS if using a custom frame rate. Click **Interact** to try browser key events; return focus to CS2 to test the companion's mouse capture. If port 4457 is occupied, stop the conflicting process before launching.
+
+Valve's Game State Integration supplies the actually equipped rifle, not a guess based on a key press. AK-47, M4A4, and M4A1-S use original schematic silhouettes. Unsupported weapons, spectators, holstered weapons, and data older than five seconds do not display a rifle. The companion binds to loopback only. It verifies a local GSI token, forwards only live mouse data while `cs2.exe` is foreground, and does not record global keys, read game memory, inject, or send inputs to CS2. The existing browser keyboard and external WebSocket keyboard inputs are unchanged. Without an existing global keyboard provider, OBS browser key events still require the overlay page to be focused.
+
+### Existing browser and WebSocket modes
+
+Browser fallback tracks `movementX` and `movementY` while the overlay receives events. Third-party WebSocket providers may send `{"type":"mouse_move","dx":3,"dy":-2,"firing":false}` and `{"type":"weapon","weapon":"weapon_ak47"}`. The old normalized `x`/`y` still drive the mouse graphic, but do not draw a trail because absolute cursor resets can't be distinguished reliably from actual movement. OBS's local companion mode and the existing WebSocket mode are alternative input sources. The Tauri shortcut and app settings were not modified.
+
+### Verify
+
+```text
+npm run lint
+npm run build
+node --test tests/trail.test.ts
+python -m unittest discover -s tests
+```
+
+The automated tests cover sizing logic inputs, look-only and firing paths, fade/reset, bounded high-rate sampling, local access controls, rifle switching, spectator and stale data, and HTTP event transport. The Windows live check is separate: open a CS2 practice map with each rifle, confirm the Browser Source while CS2 has focus, swing and spray, then alt-tab and check that the companion stops recording movement. A Linux build and simulated GSI packets do not replace this check.
