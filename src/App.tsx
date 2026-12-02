@@ -2,6 +2,9 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { motion, AnimatePresence } from 'motion/react';
 import { Settings, MousePointer2, Keyboard, Palette, Layout as LayoutIcon, Sliders } from 'lucide-react';
 
+import { Trail } from './trail';
+import { MouseTrail, WeaponBadge, weaponName, type WeaponName } from './Telemetry';
+
 // --- Types ---
 
 interface OverlaySettings {
@@ -46,6 +49,8 @@ interface InputController {
   releaseMouseButton: (button: number) => void;
   setActiveMouseButtons: (buttons: number[]) => void;
   updateMousePos: (x: number, y: number) => void;
+  moveRelative: (dx:number, dy:number, firing?:boolean) => void;
+  updateWeapon: (value:unknown) => void;
   pulseScroll: (direction: 'up' | 'down') => void;
 }
 
@@ -714,9 +719,12 @@ const createBrowserEventsProvider = (): InputProvider => ({
     const handleMouseUp = (e: MouseEvent) => controller.releaseMouseButton(e.button);
     const handleWheel = (e: WheelEvent) => controller.pulseScroll(e.deltaY < 0 ? 'up' : 'down');
     const handleMouseMove = (e: MouseEvent) => {
+      controller.moveRelative(e.movementX, e.movementY, Boolean(e.buttons & 1));
       controller.updateMousePos(e.clientX / window.innerWidth, e.clientY / window.innerHeight);
     };
     const preventContextMenu = (e: MouseEvent) => e.preventDefault();
+    const resetKeys = () => controller.setActiveKeys([]);
+    window.addEventListener('blur', resetKeys);
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
@@ -727,6 +735,8 @@ const createBrowserEventsProvider = (): InputProvider => ({
     window.addEventListener('contextmenu', preventContextMenu);
 
     return () => {
+      window.removeEventListener('blur', resetKeys);
+      resetKeys();
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('mousedown', handleMouseDown);
@@ -776,8 +786,15 @@ const createWebSocketInputProvider = (url: string): InputProvider => ({
         return;
       }
 
-      if (type === 'mouse_move' && typeof data.x === 'number' && typeof data.y === 'number') {
-        controller.updateMousePos(data.x, data.y);
+      if (type === 'mouse_move') {
+        if (typeof data.dx === 'number' && typeof data.dy === 'number') {
+          controller.moveRelative(data.dx, data.dy, typeof data.firing === 'boolean' ? data.firing : undefined);
+        }
+        if (typeof data.x === 'number' && typeof data.y === 'number') controller.updateMousePos(data.x,data.y);
+        return;
+      }
+      if (type === 'weapon') {
+        controller.updateWeapon(data.weapon);
         return;
       }
 
@@ -825,17 +842,7 @@ const createWebSocketInputProvider = (url: string): InputProvider => ({
   },
 });
 
-const MouseMovementBox = ({ mousePos, settings }: { mousePos: { x: number; y: number }, settings: OverlaySettings }) => {
-  const xPct = Math.round(mousePos.x * 100);
-  const yPct = Math.round(mousePos.y * 100);
-  const deltaX = mousePos.x - 0.5;
-  const deltaY = mousePos.y - 0.5;
-  const absX = Math.abs(deltaX);
-  const absY = Math.abs(deltaY);
-  const directionLabel = absX < 0.08 && absY < 0.08 ? 'Center' :
-    absX > absY ? (deltaX > 0 ? 'Right' : 'Left') :
-    deltaY > 0 ? 'Down' : 'Up';
-
+const MouseMovementBox = ({ settings, trail }: { settings: OverlaySettings; trail:React.RefObject<Trail> }) => {
   return (
     <div className="flex flex-col items-center gap-4">
       <div className="relative w-48 h-52 rounded-[32px] border border-white/10 bg-black/60 p-4 backdrop-blur-3xl shadow-[0_40px_90px_rgba(0,0,0,0.65)]">
@@ -848,19 +855,11 @@ const MouseMovementBox = ({ mousePos, settings }: { mousePos: { x: number; y: nu
           </div>
           <div className="absolute inset-x-0 top-1/2 h-px bg-white/10" />
           <div className="absolute inset-y-0 left-1/2 w-px bg-white/10" />
-          <motion.div
-            animate={{
-              x: deltaX * 72,
-              y: deltaY * 72,
-            }}
-            transition={{ type: 'spring', stiffness: 120, damping: 16 }}
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-yellow-400 shadow-[0_0_18px_rgba(250,204,21,0.65)]"
-          />
+          <MouseTrail source={trail} color={settings.activeColor} />
         </div>
       </div>
       <div className="flex flex-col gap-1 text-[10px] text-white/70 text-center">
-        <span>Position: {xPct}% / {yPct}%</span>
-        <span>Direction: {directionLabel}</span>
+        <span>Look trail · Pink while firing</span>
       </div>
     </div>
   );
@@ -880,9 +879,15 @@ export default function App() {
       shouldHideSettings: isOverlayMode || hideSettings,
       transparent,
       preset,
+      companion: params.get('companion') === '1' && window.location.origin === 'http://127.0.0.1:4457',
     };
   }, []);
 
+  const trail = useRef(new Trail());
+  const firing = useRef(false);
+  const weaponTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [weapon,setWeapon] = useState<WeaponName|null>(null);
+  const [companionReady,setCompanionReady] = useState(false);
   const [activeKeys, setActiveKeys] = useState<Set<string>>(new Set());
   const [activeMouseButtons, setActiveMouseButtons] = useState<Set<number>>(new Set());
   const [mousePos, setMousePos] = useState({ x: 0.5, y: 0.5 });
@@ -944,9 +949,11 @@ export default function App() {
       setActiveKeys(new Set(codes));
     },
     pressMouseButton: (button: number) => {
+      if (button===0) firing.current=true;
       setActiveMouseButtons((prev) => new Set(prev).add(button));
     },
     releaseMouseButton: (button: number) => {
+      if (button===0) firing.current=false;
       setActiveMouseButtons((prev) => {
         const next = new Set(prev);
         next.delete(button);
@@ -954,6 +961,7 @@ export default function App() {
       });
     },
     setActiveMouseButtons: (buttons: number[]) => {
+      firing.current=buttons.includes(0);
       setActiveMouseButtons(new Set(buttons));
     },
     updateMousePos: (x: number, y: number) => {
@@ -961,6 +969,12 @@ export default function App() {
         x: Math.min(1, Math.max(0, x)),
         y: Math.min(1, Math.max(0, y)),
       });
+    },
+    moveRelative: (dx,dy,down) => trail.current.add(dx,dy,performance.now(),down ?? firing.current),
+    updateWeapon: (value) => {
+      if (weaponTimer.current) clearTimeout(weaponTimer.current);
+      setWeapon(weaponName(value));
+      weaponTimer.current = setTimeout(()=>setWeapon(null),5000);
     },
     pulseScroll: (direction: 'up' | 'down') => {
       if (scrollTimeoutRef.current) {
@@ -974,14 +988,38 @@ export default function App() {
   }), []);
 
   useEffect(() => {
-    if (settings.inputMode !== 'external') {
+    if (urlConfig.companion || settings.inputMode !== 'external') {
       setExternalConnectionStatus('disabled');
       return;
     }
 
     const wsProvider = createWebSocketInputProvider(settings.externalInputUrl);
     return wsProvider.connect(inputController, setExternalConnectionStatus);
-  }, [inputController, settings.inputMode, settings.externalInputUrl]);
+  }, [inputController, settings.inputMode, settings.externalInputUrl,urlConfig.companion]);
+
+  useEffect(()=>{
+    if (!urlConfig.companion) return;
+    const source=new EventSource('/events');
+    source.onerror=()=>{setCompanionReady(false);inputController.updateWeapon(null);inputController.setActiveMouseButtons([]);};
+    source.onmessage=(event)=>{
+      try {
+        const data=JSON.parse(event.data);
+        if (data.type==='motion' && Array.isArray(data.points)) {
+          for(const point of data.points.slice(0,256)) {
+            if(Array.isArray(point) && typeof point[0]==='number' && typeof point[1]==='number') {
+              inputController.moveRelative(point[0],point[1],point[2]===true);
+            }
+          }
+        } else if(data.type==='capture') setCompanionReady(data.ready===true);
+        else if(data.type==='weapon') inputController.updateWeapon(data.weapon);
+        else if(data.type==='buttons' && Array.isArray(data.buttons)) inputController.setActiveMouseButtons(data.buttons);
+        else if(data.type==='wheel' && (data.direction==='up'||data.direction==='down')) inputController.pulseScroll(data.direction);
+      } catch { /* Ignore malformed local events. */ }
+    };
+    return ()=>source.close();
+  },[urlConfig.companion,inputController]);
+
+  useEffect(()=>()=>{if(weaponTimer.current) clearTimeout(weaponTimer.current);},[]);
 
   const handleContextMenu = useCallback((e: MouseEvent) => {
     e.preventDefault();
@@ -989,7 +1027,7 @@ export default function App() {
 
   useEffect(() => {
     const shouldUseBrowserProvider =
-      settings.inputMode === 'browser' ||
+      urlConfig.companion || settings.inputMode === 'browser' ||
       (settings.inputMode === 'external' && externalConnectionStatus !== 'connected');
 
     if (!shouldUseBrowserProvider) {
@@ -997,8 +1035,9 @@ export default function App() {
     }
 
     const browserProvider = createBrowserEventsProvider();
-    return browserProvider.connect(inputController);
-  }, [inputController, externalConnectionStatus, settings.inputMode]);
+    const noOp=()=>undefined;
+    return browserProvider.connect(companionReady ? {...inputController,moveRelative:noOp,pressMouseButton:noOp,releaseMouseButton:noOp,pulseScroll:noOp} : inputController);
+  }, [inputController, externalConnectionStatus, settings.inputMode, urlConfig.companion, companionReady]);
 
   useEffect(() => {
     setSettings(prev => {
@@ -1131,7 +1170,7 @@ export default function App() {
         style={{ transform: `skewX(${settings.skewAngle}deg)` }}
       >
         {settings.showKeyboard && (
-          <MouseMovementBox mousePos={mousePos} settings={settings} />
+          <MouseMovementBox settings={settings} trail={trail} />
         )}
         {settings.showKeyboard && (
           <div className="flex flex-col items-center">
@@ -1157,7 +1196,8 @@ export default function App() {
                 <KeyCap label="" isActive={activeKeys.has('Space')} settings={settings} width="w-[320px]" />
               </div>
             </div>
-            <span className={`text-xs font-black uppercase tracking-[0.4em] mt-12 select-none text-white ${settings.chromaKeyMode ? 'text-black' : 'opacity-40'}`}>Keyboard Input</span>
+            <WeaponBadge weapon={weapon} />
+          <span className={`text-xs font-black uppercase tracking-[0.4em] mt-12 select-none text-white ${settings.chromaKeyMode ? 'text-black' : 'opacity-40'}`}>Keyboard Input</span>
           </div>
         )}
 
@@ -1301,7 +1341,7 @@ export default function App() {
                       className="w-full bg-black/40 border border-white/10 rounded px-2.5 py-1.5 text-xs text-white transition-colors focus:border-sky-400/60 outline-none"
                     />
                     <p className="text-[9px] opacity-50 italic">
-                      Expected JSON: key, mouse_button, mouse_move, wheel, and snapshot events.
+                      Expected JSON: key, mouse_button, mouse_move (optional dx/dy/firing), wheel, snapshot, and weapon.
                     </p>
                   </div>
                 )}
