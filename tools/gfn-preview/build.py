@@ -1,9 +1,12 @@
-"""Build a self-contained browser preview; end users do not need Python."""
+"""Compatibility CLI for the no-install preview (Node is only needed at build time)."""
 from pathlib import Path
-import base64, json, sys
-here=Path(__file__).resolve().parent
-root=here.parent.parent
-labels=json.loads((root/'weapon-catalog.json').read_text())['labels']
-catalog={id:{'label':label,'src':'data:image/svg+xml;base64,'+base64.b64encode((root/'src/weapon-icons'/f'{id}.svg').read_bytes()).decode('ascii')} for id,label in labels.items()}
-out=Path(sys.argv[1])
-out.write_text((here/'template.html').read_text().replace('__CATALOG__',json.dumps(catalog).replace('<','\\u003c')).replace('__CORE__',(here/'core.mjs').read_text().replace('export function','function')),encoding='utf8')
+import subprocess
+import sys
+
+module = Path(__file__).with_name("document.mjs").resolve().as_uri()
+with open(sys.argv[1], "wb") as out:
+    subprocess.run(
+        ["node", "--input-type=module", "-e",
+         "const {previewDocument} = await import(process.argv[1]); process.stdout.write(previewDocument());",
+         module], stdout=out, check=True,
+    )
