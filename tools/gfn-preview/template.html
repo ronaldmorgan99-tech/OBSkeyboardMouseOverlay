@@ -3,6 +3,7 @@
 <style>
 :root{color-scheme:dark;font:15px system-ui;color:#f5ebd8;background:#131518}body{max-width:1024px;margin:32px auto;padding:0 16px}h1{margin:0 0 8px}p{line-height:1.5;color:#c8c3bb}button,select{font:inherit;padding:8px 12px;border:1px solid #585452;border-radius:7px;background:#25262a;color:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}#share{color:#191600;background:#facc15;border-color:#facc15}section{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}canvas{display:block;width:100%;background:#080a0d;border:1px solid #393a40;border-radius:8px;touch-action:none}#status{min-height:24px}small{color:#c8c3bb}label{display:inline-flex;align-items:center;gap:4px}
 [hidden]{display:none!important}a{color:#fde275}fieldset{border:1px solid #585452;border-radius:8px;margin:12px 0;padding:10px 12px}details{border:1px solid #393a40;border-radius:8px;padding:12px;margin:14px 0}summary{cursor:pointer;font-weight:700}button[aria-pressed="true"]{border-color:#facc15;color:#fde275}input[type="range"],input[type="checkbox"]{accent-color:#facc15}ol{line-height:1.65;padding-left:24px}#obs-source{overflow-wrap:anywhere}
+#checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}#checks div{background:#20232a;border-radius:8px;padding:10px}#checks dt{color:#c8c3bb;font-size:12px}#checks dd{margin:3px 0 0;font-weight:600}#profile-file{max-width:100%}
 </style>
 <h1>CS2 input overlay</h1>
 <fieldset id="setup">
@@ -42,15 +43,30 @@
  <li>Turn on <b>Always on Top</b> and put the floating window wherever you want it.</li></ol>
  <p>Can’t see the floating window during play? Try maximizing the game tab instead of using fullscreen. The trail estimates camera movement from video. It can’t read your keys, mouse input, or shots.</p>
  <section><button id="share">Share game tab</button><button id="stop" disabled>Stop sharing</button><button id="float" aria-pressed="false">Always on Top: Off</button><button id="record" disabled>Record preview</button><a id="download" hidden>Save recording</a></section>
+ <dl id="checks" aria-label="Overlay status">
+  <div><dt>Game tab</dt><dd id="tab-state">Not shared</dd></div>
+  <div><dt>Video</dt><dd id="video-state">Waiting for a tab</dd></div>
+  <div><dt>Floating window</dt><dd id="pip-state">Closed</dd></div>
+  <div><dt>Weapon badge</dt><dd id="badge-state">No profile loaded</dd></div>
+ </dl>
  <p id="float-help" hidden><small>Floating windows are unavailable in this browser. You can still use the regular preview.</small></p>
 </div>
 <section id="demo-tools" hidden><button id="demo" aria-pressed="false">Try demo</button><small>No game or screen sharing needed.</small></section>
 <p id="status" role="status"></p>
 <canvas id="out" width="960" height="540" aria-label="Game stream or demo with camera trail and weapon badge" hidden></canvas>
-<details id="hud-tools" hidden><summary>Weapon badge setup</summary>
- <p>The game’s visible HUD is the only source. Teach a sample for each weapon you want recognized. Turn on <b>Adjust HUD crop</b>, drag a tight box around the equipped-weapon graphic, pick its name, then click <b>Learn current HUD</b>.</p>
- <section><label><input id="guide" type="checkbox"> Adjust HUD crop</label><select id="weapon" aria-label="Weapon for sample or manual mode"></select><button id="learn" disabled>Learn current HUD</button><button id="forget">Clear samples</button><label><input id="manual" type="checkbox"> Manual icon</label></section>
- <p><small>Changing the crop or stopping sharing clears samples. If the HUD is unreadable, use Manual icon and select the weapon yourself.</small></p>
+<details id="hud-tools" hidden><summary>Weapon detection and HUD profile</summary>
+ <p>All 35 icons are included. To recognize them from video, import a HUD profile from someone who uses the same game HUD layout and stream aspect ratio, or teach your own. Different HUD layouts, scales, or crops can prevent a match.</p>
+ <section><label for="profile-file">Import HUD profile (.json)</label><input id="profile-file" type="file" accept=".json,application/json">
+  <button id="profile-export" disabled>Download HUD profile</button></section>
+ <p id="profile-status" role="status"></p>
+ <p><small>Profiles store the crop, aspect ratio, and numerical edge patterns from the weapon indicator. They do not contain full frames, video, or account details. Nothing is uploaded. Your active profile stays in this browser if storage is allowed.</small></p>
+ <details><summary>Teach or edit a profile</summary>
+  <p>Share the game tab first. Turn on <b>Adjust HUD crop</b> and drag a tight box around the equipped-weapon graphic. Select its name and click <b>Learn current HUD</b>. Repeat for each weapon. Keep the crop and HUD settings the same between samples.</p>
+  <section><label><input id="guide" type="checkbox"> Adjust HUD crop</label><select id="weapon" aria-label="Weapon for sample or manual mode"></select>
+   <button id="learn" disabled>Learn current HUD</button><button id="forget-one" disabled>Clear selected weapon</button><button id="forget" disabled>Clear all samples</button>
+   <label><input id="manual" type="checkbox"> Manual icon</label></section>
+  <p><small>Changing the crop clears all existing samples after confirmation. Export first if you want to keep them. Use Manual icon when the HUD is unreadable.</small></p>
+ </details>
 </details>
 <script id="catalog" type="application/json">__CATALOG__</script>
 <script>
@@ -63,8 +79,16 @@ for(const [id,{label,src}] of Object.entries(catalog)){
 }
 function buffer(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true});}
 const out=$('out'), ctx=out.getContext('2d'), cam=buffer(128,72), hud=buffer(48,20);
-const refs=new Map();
-let stream=null, starting=false, interval=0, rect=[.76,.72,.20,.13], drag=null, lastFrame=-1,lastPixels=null, match=null, count=0, shown=null,lastMatch=0, path=[], recorder=null,recordStream=null,downloadUrl=null;
+const allowedIds=new Set(Object.keys(catalog));
+let refs=new Map(), rect=[...DEFAULT_HUD_CROP], profileAspect=null, profileEpoch=0;
+function restoreProfile(){
+ try {
+  const raw=localStorage.getItem(HUD_PROFILE_KEY);
+  if(raw)({crop:rect,aspect:profileAspect,refs}=readHudProfile(raw,allowedIds));
+ }catch{/* Invalid or unavailable storage does not prevent running. */}
+}
+restoreProfile();
+let stream=null, starting=false, interval=0, drag=null, lastFrame=-1,lastVideoAt=-Infinity,blankVideo=false,lastPixels=null, match=null, count=0, shown=null,lastMatch=0, path=[], recorder=null,recordStream=null,downloadUrl=null;
 const status=t=>$('status').textContent=t;
 function box(){const d=drag?[Math.min(drag.x,drag.ex),Math.min(drag.y,drag.ey),Math.abs(drag.ex-drag.x),Math.abs(drag.ey-drag.y)]:rect;return d.map((v,i)=>v*(i%2?out.height:out.width));}
 function hudNow(){
@@ -73,16 +97,49 @@ function hudNow(){
  hud.drawImage(video,x*video.videoWidth,y*video.videoHeight,w*video.videoWidth,h*video.videoHeight,0,0,48,20);
  return hudVector(gray(hud.getImageData(0,0,48,20).data),48,20);
 }
-function reset(clear=true){if(clear) refs.clear();match=shown=null;count=0;lastMatch=0;}
+function resetMatch(){match=shown=null;count=0;lastMatch=0;}
+function capturedAspect(){return video.videoWidth/video.videoHeight;}
+function formatMatches(){return compatibleHudAspect(profileAspect,capturedAspect());}
+function framesReady(){return !!stream&&video.readyState>=2&&!blankVideo&&performance.now()-lastVideoAt<1600;}
+function profileSummary(){
+ $('profile-export').disabled=$('forget').disabled=!refs.size;
+ $('forget-one').disabled=!refs.has($('weapon').value);
+ return refs.size ? refs.size+' of '+allowedIds.size+' weapons in the active profile.' : 'No samples loaded. Import a profile or teach a sample.';
+}
+function profileChanged(message){
+ profileEpoch++;resetMatch();
+ let note='';
+ try{
+  if(refs.size||rect.some((n,i)=>n!==DEFAULT_HUD_CROP[i])){
+   localStorage.setItem(HUD_PROFILE_KEY,writeHudProfile(rect,profileAspect,refs));
+  }else localStorage.removeItem(HUD_PROFILE_KEY);
+ }catch{note=' Browser storage unavailable; download the profile to keep it.';}
+ $('profile-status').textContent=message+' '+profileSummary()+note;
+ updateChecks();
+}
+function updateChecks(){
+ $('tab-state').textContent=stream?'Shared':starting?'Choosing a tab':'Not shared';
+ $('video-state').textContent=!stream?'Waiting for a tab':blankVideo&&performance.now()-lastVideoAt<1600?'Blank frame; check the game tab':
+  framesReady()?'Receiving frames':lastVideoAt===-Infinity?'Waiting for frames':'No recent frames';
+ $('pip-state').textContent=pip&&!pip.closed?'Open':!canFloat?'Not supported here':'Closed';
+ $('badge-state').textContent=!prefs.badge?'Hidden in settings':$('manual').checked?'Manual selection':
+  !refs.size?'No profile loaded':!framesReady()?'Profile ready; waiting for video':
+  !formatMatches()?'Profile aspect ratio differs':shown?'Matched: '+catalog[shown].label:'No confident match';
+ $('learn').disabled=!framesReady()||!formatMatches();
+}
 function draw(){
  const now=performance.now();
  if(!stream||video.readyState<2)return;
  ctx.drawImage(video,0,0,out.width,out.height);
  if(video.currentTime!==lastFrame){
-  lastFrame=video.currentTime;
-  if($('motion').checked){
-   cam.drawImage(video,0,0,128,72);
-   const p=gray(cam.getImageData(0,0,128,72).data), m=lastPixels&&camera(lastPixels,p,128,72);
+  lastFrame=video.currentTime;lastVideoAt=now;
+  cam.drawImage(video,0,0,128,72);
+  const p=gray(cam.getImageData(0,0,128,72).data);
+  let low=255,high=0;
+  for(let i=0;i<p.length;i+=31){low=Math.min(low,p[i]);high=Math.max(high,p[i]);}
+  blankVideo=high-low<10;
+  if(prefs.motion&&!blankVideo){
+   const m=lastPixels&&camera(lastPixels,p,128,72);
    lastPixels=p;
    if(m){
     if(!path.length||now-path.at(-1).at>350)path=[{x:0,y:0,at:now}];
@@ -90,12 +147,12 @@ function draw(){
     if(path.length>240)path.shift();
    }
   }else {lastPixels=null;path=[];}
-  if(refs.size&&!$('manual').checked){
+  if(prefs.badge&&refs.size&&!$('manual').checked&&!blankVideo&&formatMatches()){
    const id=identify(hudNow(),refs);
    if(id===match)count++;else{match=id;count=1;}
    if(id&&count>=3){shown=id;lastMatch=now;}
    else if(now-lastMatch>680){shown=null;}
-  }
+  }else resetMatch();
  }
  if(now-lastMatch>680)shown=null;
  paintHud(ctx,out.height,now,false);
@@ -124,7 +181,7 @@ function paintHud(ctx,height,now,floating,isDemo=false){
  }
  if(prefs.badge){
   const offset=prefs.motion?189:0;
-  const id=isDemo?'weapon_ak47':stream?($('manual').checked?$('weapon').value:shown):null;
+  const id=isDemo?'weapon_ak47':stream?($('manual').checked?$('weapon').value:framesReady()&&formatMatches()?shown:null):null;
   if(id&&images[id]?.complete&&images[id].naturalWidth){
    ctx.fillStyle='#080b13dd';ctx.fillRect(offset,0,154,98);
    ctx.drawImage(images[id],offset+21,9,112,40);
@@ -134,7 +191,7 @@ function paintHud(ctx,height,now,floating,isDemo=false){
    ctx.fillStyle='#080b13dd';ctx.fillRect(offset,0,154,98);
    ctx.fillStyle='#f5ebd8';ctx.font='600 12px system-ui';ctx.fillText('Equipped weapon',offset+11,23);
    ctx.fillStyle='#c8c3bb';ctx.font='11px system-ui';
-   ctx.fillText(!stream?'Waiting for game tab':refs.size?'No HUD match':'Teach a HUD sample',offset+11,61);
+   ctx.fillText(!stream?'Waiting for game tab':!framesReady()?'Waiting for video':!refs.size?'Import or teach a profile':!formatMatches()?'HUD profile layout differs':'No confident match',offset+11,61);
   }
  }
  ctx.restore();
@@ -167,10 +224,11 @@ $('float-help').hidden=canFloat;
 function floatLabel(){
  floatButton.setAttribute('aria-pressed',String(!!pip));
  floatButton.textContent='Always on Top: '+(pip?'On':'Off');
+ updateChecks();
 }
 function drive(){
  const now=performance.now();
- if(now-lastDraw>=40){lastDraw=now;if(demoTimer)drawDemo(now);else draw();}
+ if(now-lastDraw>=40){lastDraw=now;if(demoTimer)drawDemo(now);else draw();updateChecks();}
 }
 floatButton.onclick=async()=>{
  if(!canFloat||pipPending||prefs.mode!=='gfn')return;
@@ -212,15 +270,15 @@ function end(){
  if(interval)clearInterval(interval);interval=0;
  if(recorder?.state==='recording')recorder.stop();
  const previous=stream;stream=null;previous?.getTracks().forEach(t=>t.stop());video.srcObject=null;
- lastPixels=null;lastFrame=-1;path=[];reset();ctx.clearRect(0,0,out.width,out.height);
+ lastPixels=null;lastFrame=-1;lastVideoAt=-Infinity;blankVideo=false;path=[];drag=null;resetMatch();ctx.clearRect(0,0,out.width,out.height);
  $('share').disabled=!canShare;$('stop').disabled=$('record').disabled=$('learn').disabled=true;
- refreshView();if(prefs.mode==='gfn')status('Nothing is being captured. HUD samples cleared.');
+ refreshView();updateChecks();if(prefs.mode==='gfn')status('Screen sharing stopped. HUD profile kept.');
 }
 const canShare=window.isSecureContext&&typeof navigator.mediaDevices?.getDisplayMedia==='function';
 $('share').disabled=!canShare;
 if(!canShare)status('Tab sharing is unavailable here. Try a supported desktop browser if the library allows it.');
 $('share').onclick=async()=>{
- if(starting||stream||prefs.mode!=='gfn')return;stopDemo();starting=true;const requestMode=modeVersion;$('share').disabled=true;
+ if(starting||stream||prefs.mode!=='gfn')return;stopDemo();starting=true;const requestMode=modeVersion;$('share').disabled=true;updateChecks();
  try{
   const s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60},displaySurface:'browser'},audio:false,monitorTypeSurfaces:'exclude',selfBrowserSurface:'exclude',surfaceSwitching:'exclude'});
   if(requestMode!==modeVersion){s.getTracks().forEach(t=>t.stop());return;}
@@ -231,20 +289,54 @@ $('share').onclick=async()=>{
   stream=s;t.addEventListener('ended',()=>{if(stream===s)end();},{once:true});video.srcObject=s;await video.play();
   if(stream!==s)return;
   refreshView();
-  $('stop').disabled=$('learn').disabled=false;$('record').disabled=!out.captureStream||!window.MediaRecorder;
+  $('stop').disabled=false;$('record').disabled=!out.captureStream||!window.MediaRecorder;
   status('Sharing one tab. Return to GeForce NOW to play.');interval=setInterval(drive,45);
  }catch(e){if(requestMode===modeVersion){if(stream)end();status(e.name==='NotAllowedError'?'Tab sharing was cancelled or blocked by the browser.':e.message);}}
- finally{starting=false;$('share').disabled=!canShare||!!stream;}
+ finally{starting=false;$('share').disabled=!canShare||!!stream;updateChecks();}
 };
 $('stop').onclick=end;
 $('learn').onclick=()=>{
+ if(!framesReady()||!formatMatches())return;
  const v=hudNow(), id=$('weapon').value;
- if(!v){status('No clear HUD edges found. Show the equipped weapon, then try a tighter crop.');return;}
+ if(!v){$('profile-status').textContent='No clear HUD edges found. Show the equipped weapon or try a tighter crop.';return;}
+ if(profileAspect===null)profileAspect=capturedAspect();
  const samples=refs.get(id)??[];
- refs.set(id,[...samples.slice(-5),v]); status('Learned '+catalog[id].label+'. '+refs.size+' weapon(s) learned this session.');
+ refs.set(id,[...samples.slice(1-HUD_SAMPLES_PER_WEAPON),v]);profileChanged('Learned '+catalog[id].label+'.');
 };
-$('forget').onclick=()=>{reset();status('HUD samples cleared.');};
-$('manual').onchange=()=>reset(false);
+$('forget-one').onclick=()=>{
+ const id=$('weapon').value;
+ if(!refs.has(id)||!confirm('Clear saved samples for '+catalog[id].label+'?'))return;
+ refs.delete(id);if(!refs.size)profileAspect=null;profileChanged('Cleared '+catalog[id].label+'.');
+};
+$('forget').onclick=()=>{
+ if(!refs.size||!confirm('Clear all saved HUD samples? Download the profile first to keep a copy.'))return;
+ refs.clear();profileAspect=null;profileChanged('Cleared all HUD samples.');
+};
+$('weapon').onchange=()=>{profileSummary();updateChecks();};
+$('manual').onchange=()=>{resetMatch();updateChecks();};
+$('profile-export').onclick=()=>{
+ if(!refs.size)return;
+ const blob=new Blob([writeHudProfile(rect,profileAspect,refs)],{type:'application/json'});
+ const url=URL.createObjectURL(blob), a=document.createElement('a');
+ a.href=url;a.download='CS2-HUD-profile.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
+$('profile-file').onchange=async e=>{
+ const input=e.currentTarget,file=input.files?.[0];input.value='';
+ if(!file)return;
+ const epoch=++profileEpoch;
+ try{
+  if(file.size>HUD_PROFILE_LIMIT)throw Error('Profile exceeds the 3 MB limit.');
+  const profile=readHudProfile(await file.text(),allowedIds);
+  if(epoch!==profileEpoch||prefs.mode!=='gfn')return;
+  if(!profile.refs.size)throw Error('This profile has no learned weapons.');
+  if(refs.size&&!confirm('Replace the active HUD profile with this one? Download your current profile first to keep a copy.'))return;
+  ({crop:rect,aspect:profileAspect,refs}=profile);
+  drag=null;profileChanged('Imported HUD profile.');
+ }catch(error){
+  if(epoch===profileEpoch)$('profile-status').textContent='Could not import profile: '+(error instanceof SyntaxError?'Invalid JSON.':error.message);
+ }
+};
 let prefs;
 try {prefs=readPrefs(window.localStorage);}catch{prefs=normalizePrefs(null);}
 let demoTimer=0,modeVersion=0;
@@ -269,7 +361,7 @@ function updatePrefs(patch){
  prefs=normalizePrefs({...prefs,...patch});
  try{localStorage.setItem(PREF_STORAGE,JSON.stringify(prefs));}catch{}
  if(prefs.mode!==previous){
-  modeVersion++;
+  modeVersion++;profileEpoch++;
   stopDemo();
   if(stream)end();
   if(pip&&!pip.closed)pip.close();
@@ -285,7 +377,7 @@ function syncPrefs(){
  $('size-value').textContent=prefs.size+'%';
  $('opacity-value').textContent=prefs.opacity+'%';
  $('trail-value').textContent=(prefs.trailMs/1000).toFixed(1)+' s';
- refreshView();
+ refreshView();updateChecks();
 }
 function choose(mode){updatePrefs({mode});$('settings').open=true;$('play-mode').focus();}
 $('choose-gfn').onclick=()=>choose('gfn');
@@ -306,12 +398,23 @@ $('demo').onclick=()=>{
  status('Showing simulated input. No game tab is being captured.');
 };
 syncPrefs();
+$('profile-status').textContent=profileSummary();
 if(fromApp)$('settings').open=true;
 status(prefs.mode==='gfn'?(canShare?'Ready. Share the GeForce NOW tab or try the demo.':'Tab sharing is unavailable here. You can still try the demo.'):'');
 function point(e){const b=out.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)),y:Math.max(0,Math.min(1,(e.clientY-b.top)/b.height))};}
 out.onpointerdown=e=>{if(!prefs.badge||!$('guide').checked||!stream||e.button!==0)return;const {x,y}=point(e);drag={x,y,ex:x,ey:y};out.setPointerCapture(e.pointerId);};
 out.onpointermove=e=>{if(drag){const {x,y}=point(e);drag.ex=x;drag.ey=y;}};
-out.onpointerup=e=>{if(!drag)return;out.onpointermove(e);const [x,y,w,h]=box(),old=rect;drag=null;if(w>=15&&h>=10){rect=[x/out.width,y/out.height,w/out.width,h/out.height];if(rect.some((v,i)=>Math.abs(v-old[i])>.001)){reset();status('HUD crop set. Learn a sample for each weapon you want detected.');}}};
+out.onpointerup=e=>{
+ if(!drag)return;
+ out.onpointermove(e);
+ const [x,y,w,h]=box();drag=null;
+ if(w<15||h<10)return;
+ const crop=[x/out.width,y/out.height,w/out.width,h/out.height];
+ if(!crop.some((v,i)=>Math.abs(v-rect[i])>.001))return;
+ if(refs.size&&!confirm('Changing the crop clears the active profile’s samples. Continue?'))return;
+ refs.clear();profileAspect=null;rect=crop;
+ profileChanged('HUD crop set. Learn a sample for each weapon you want detected.');
+};
 out.onpointercancel=()=>drag=null;
 $('record').onclick=()=>{
  if(recorder?.state==='recording'){recorder.stop();return;}

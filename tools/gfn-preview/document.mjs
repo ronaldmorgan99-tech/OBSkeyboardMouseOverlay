@@ -11,5 +11,5 @@ export function previewDocument() {
   const inline = name => read(name, 'utf8').replace(/^export /gm, '');
   return read('template.html', 'utf8')
     .replace('__CATALOG__', () => JSON.stringify(catalog).replaceAll('<', '\\u003c'))
-    .replace('__CORE__', () => inline('core.mjs') + '\n' + inline('preferences.mjs'));
+    .replace('__CORE__', () => inline('core.mjs') + '\n' + inline('preferences.mjs') + '\n' + inline('hud-profile.mjs'));
 }

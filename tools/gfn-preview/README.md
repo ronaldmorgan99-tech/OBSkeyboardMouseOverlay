@@ -6,7 +6,20 @@ The main overlay settings link to the play-mode picker in both the Vite dev serv
 End users open the output in a desktop Chrome or Edge browser. No Python is needed to use the file.
 Share only the GeForce NOW tab with permission. The preview makes no network requests, does not inject into the game or NVIDIA's page, and leaves OBS mode unchanged.
 The output is a view or silent recording, not an overlay inside the GeForce NOW tab. The camera trail estimates scene translation and does not measure mouse input or clicks. Large turns, scene cuts, and low texture can produce gaps.
-Learn HUD samples using a tight crop around the visible equipped-weapon indicator. Keep the game HUD scale and resolution consistent. Samples reset when sharing stops or the crop changes. Use manual selection if the indicator is absent or unreadable.
+Open **Weapon detection and HUD profile** to import a shared JSON profile or
+learn a sample using a tight crop around the equipped-weapon indicator. Imported
+and learned samples stay in this browser when storage is available, even after
+you stop sharing. Export the active profile before replacing it or changing the
+crop. Clear a single weapon to retrain it without losing the rest.
+
+A profile contains normalized crop coordinates, the stream aspect ratio, and
+numerical edge patterns, not screenshots or video. Matching is local and will
+skip a profile if the video aspect ratio is noticeably different. Match the
+original player's HUD scale, position, and stream layout even if your aspect
+ratio is the same. The app comes with all 35 icons, but does not ship a
+community-verified profile. Use manual selection if the indicator is unreadable.
+The setup screen shows tab sharing, video frames, floating-window state, and
+weapon matching separately.
 If the browser blocks tab sharing or suppresses capture of the stream, the tool cannot override it.
 
 On supported desktop Chrome or Edge, **Always on Top** opens a browser-managed
@@ -22,5 +35,14 @@ Choosing OBS shows local setup instructions; it does not start the companion.
 **Try demo** displays sample input without sharing anything. Browser settings
 include Compact/Stream presets, size, opacity, preview corner, trail duration,
 and separate camera trail and weapon badge switches. Settings save locally
-where the browser permits storage; HUD samples are not saved. The floating
+where the browser permits storage; export a profile to back up its samples. The floating
 window itself is positioned by dragging it, not with the preview corner picker.
+
+
+### GitHub download for a tagged version
+
+Push an `overlay-v*` tag from a tested commit, for example `overlay-v1.0.0`.
+The packaging workflow verifies the build and publishes the single
+`CS2-GeForce-NOW-Always-on-Top.html` file as a GitHub Release asset. Download
+the HTML from that release and open it in a desktop browser; no installer,
+Node, Python, or Codespace is needed to use it.

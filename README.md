@@ -272,4 +272,7 @@ over a windowed game. Screen sharing estimates camera movement and learns the
 equipped weapon from a HUD crop; it does not provide raw mouse input,
 keyboard events, or Valve Game State Integration. See the
 [browser preview guide](tools/gfn-preview/README.md) for the build command
-and setup steps. The GeForce NOW mouse extension and the OBS radar are unchanged.
+and setup steps. The tagged browser releases provide a ready-to-open HTML file.
+Import or export a HUD profile to share tested weapon samples with players using
+the same HUD layout. All 35 icons are included; automatic matching needs a profile
+or learned samples. The GeForce NOW mouse extension and the OBS radar are unchanged.
