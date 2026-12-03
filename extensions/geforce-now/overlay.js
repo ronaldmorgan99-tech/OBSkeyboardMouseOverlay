@@ -1,0 +1,1 @@
+mountCS2MouseTrail(false);

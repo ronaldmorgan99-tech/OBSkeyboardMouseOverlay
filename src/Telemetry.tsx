@@ -1,5 +1,6 @@
 import {useEffect,useRef,type RefObject} from 'react';
-import {Trail,IDLE} from './trail';
+import type {Trail} from './trail';
+import {MotionRadar} from './motion-radar';
 
 export const WEAPONS = {
   weapon_ak47: ['AK-47','M5 14h17l9 3 29-1 5-4h5v4h25v3H72l-4 7H51l-2 5 8 13-8 1-8-9-3-10h-5l-3 10h-6l2-14H15L5 27z'],
@@ -18,53 +19,20 @@ export function WeaponBadge({weapon}:{weapon:WeaponName|null}) {
     <span className="text-[10px] font-bold tracking-widest">{label}</span>
   </div>;
 }
-export function MouseTrail({source,color}:{source:RefObject<Trail>;color:string}) {
-  const ref=useRef<HTMLCanvasElement>(null);
-  useEffect(()=>{
-    const canvas=ref.current!;
-    const ctx=canvas.getContext('2d');
-    if(!ctx) return;
-    let frame=0, previousLast=-Infinity;
-    let scale=1;
-    const render=(now:number)=>{
-      const dpr=Math.min(2,window.devicePixelRatio||1);
-      const w=canvas.clientWidth,h=canvas.clientHeight;
-      if(w && h) {
-        if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)) {
-          canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
-        }
-        ctx.setTransform(dpr,0,0,dpr,0,0);
-        ctx.clearRect(0,0,w,h);
-        const tr=source.current;
-        const alpha=tr.opacity(now);
-        if(alpha>0) {
-          if(tr.last<previousLast || tr.last-previousLast>=IDLE) scale=1;
-          const next=Math.min(1,Math.max(1,w/2-7)/Math.max(1,tr.extentX),Math.max(1,h/2-7)/Math.max(1,tr.extentY));
-          const target=next===1 ? 1 : next*.86;
-          // Ease toward additional padding, with a hard limit to keep fresh input visible.
-          scale=Math.min(next,scale+(target-scale)*.25);
-          const points=tr.path(), fit=scale;
-          ctx.globalAlpha=alpha;
-          ctx.lineWidth=2;
-          ctx.lineCap='round';
-          const xy=(p:{x:number;y:number})=>[w/2+p.x*fit,h/2+p.y*fit] as const;
-          for(let i=1;i<points.length;i++){
-            ctx.strokeStyle=points[i].firing?'#fb7185':color;
-            ctx.beginPath(); ctx.moveTo(...xy(points[i-1]));ctx.lineTo(...xy(points[i]));ctx.stroke();
-          }
-          const last=points.at(-1);
-          if(last){
-            ctx.fillStyle=last.firing?'#fb7185':color;
-            ctx.beginPath();ctx.arc(...xy(last),3,0,Math.PI*2);ctx.fill();
-          }
-          ctx.globalAlpha=1;
-        }
-        previousLast=tr.last;
-      }
-      frame=requestAnimationFrame(render);
+export function MouseTrail({source}: {source: RefObject<Trail>}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current!;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const radar = new MotionRadar();
+    let frame: number;
+    const render = (now: number) => {
+      radar.draw(canvas, ctx, source.current, now);
+      frame = requestAnimationFrame(render);
     };
-    frame=requestAnimationFrame(render);
-    return ()=>cancelAnimationFrame(frame);
-  },[source,color]);
+    frame = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(frame);
+  }, [source]);
   return <canvas ref={ref} aria-label="Mouse movement trail" className="absolute inset-0 h-full w-full pointer-events-none" />;
 }

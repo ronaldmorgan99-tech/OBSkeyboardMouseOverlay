@@ -842,20 +842,13 @@ const createWebSocketInputProvider = (url: string): InputProvider => ({
   },
 });
 
-const MouseMovementBox = ({ settings, trail }: { settings: OverlaySettings; trail:React.RefObject<Trail> }) => {
+const MouseMovementBox = ({ trail }: { trail: React.RefObject<Trail> }) => {
   return (
     <div className="flex flex-col items-center gap-4">
       <div className="relative w-48 h-52 rounded-[32px] border border-white/10 bg-black/60 p-4 backdrop-blur-3xl shadow-[0_40px_90px_rgba(0,0,0,0.65)]">
         <span className="text-[9px] uppercase tracking-[0.36em] text-white/50">Mouse Movement</span>
         <div className="relative mt-4 h-36 rounded-3xl border border-white/10 bg-white/5 overflow-hidden">
-          <div className="absolute inset-0 grid grid-cols-3 grid-rows-3">
-            {Array.from({ length: 9 }).map((_, index) => (
-              <div key={index} className="border border-white/10" />
-            ))}
-          </div>
-          <div className="absolute inset-x-0 top-1/2 h-px bg-white/10" />
-          <div className="absolute inset-y-0 left-1/2 w-px bg-white/10" />
-          <MouseTrail source={trail} color={settings.activeColor} />
+          <MouseTrail source={trail} />
         </div>
       </div>
       <div className="flex flex-col gap-1 text-[10px] text-white/70 text-center">
@@ -1170,7 +1163,7 @@ export default function App() {
         style={{ transform: `skewX(${settings.skewAngle}deg)` }}
       >
         {settings.showKeyboard && (
-          <MouseMovementBox settings={settings} trail={trail} />
+          <MouseMovementBox trail={trail} />
         )}
         {settings.showKeyboard && (
           <div className="flex flex-col items-center">

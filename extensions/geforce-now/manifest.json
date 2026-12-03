@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "CS2 GeForce NOW Mouse Trail",
+  "description": "Show a local mouse movement trail while the GeForce NOW browser game locks the pointer.",
+  "version": "0.1.0",
+  "permissions": ["activeTab", "scripting"],
+  "background": {"service_worker": "background.js"},
+  "action": {"default_title": "Toggle the GeForce NOW mouse trail"}
+}
