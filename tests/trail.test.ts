@@ -27,3 +27,31 @@ test('bounded at high poll rates without losing the final point or overall exten
   assert.equal(t.path()[0].x,0);
   t.add(NaN,1,100000,false); assert.equal(t.extentX,25001);
 });
+
+test('compaction keeps a one-report reversal and both button boundaries at high poll rates', () => {
+  const trail = new Trail();
+  let t = 0;
+  for (let i=0; i<1700; i++) trail.add(1,0,t++,false);
+  trail.add(0,-98,t++,true);
+  trail.add(0,98,t++,true);
+  for (let i=0; i<2700; i++) trail.add(1,0,t++,false);
+
+  const path = trail.path();
+  const pressed = path.findIndex(p => p.firing);
+  assert.deepEqual(path[pressed-1], {x:1700,y:0,firing:false});
+  assert.deepEqual(path[pressed], {x:1700,y:-98,firing:true});
+  assert.deepEqual(path[pressed+1], {x:1700,y:0,firing:true});
+  assert.equal(path.filter(p => p.firing).length, 2);
+  assert.deepEqual(path.at(-1), {x:4400,y:0,firing:false});
+});
+
+test('dense button alternation never produces a false connector', () => {
+  const trail = new Trail();
+  for (let i=1; i<=LIMIT*4; i++) trail.add(1,0,i,i%2===0);
+  const path = trail.path();
+  assert.ok(path.length<=LIMIT);
+  for (let i=1; i<path.length; i++) {
+    assert.equal(path[i].x-path[i-1].x,1);
+    assert.equal(path[i].firing,path[i].x%2===0);
+  }
+});
