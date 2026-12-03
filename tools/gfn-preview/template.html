@@ -2,15 +2,56 @@
 <title>CS2 stream overlay preview</title>
 <style>
 :root{color-scheme:dark;font:15px system-ui;color:#f5ebd8;background:#131518}body{max-width:1024px;margin:32px auto;padding:0 16px}h1{margin:0 0 8px}p{line-height:1.5;color:#c8c3bb}button,select{font:inherit;padding:8px 12px;border:1px solid #585452;border-radius:7px;background:#25262a;color:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}#share{color:#191600;background:#facc15;border-color:#facc15}section{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}canvas{display:block;width:100%;background:#080a0d;border:1px solid #393a40;border-radius:8px;touch-action:none}#status{min-height:24px}small{color:#c8c3bb}label{display:inline-flex;align-items:center;gap:4px}
+[hidden]{display:none!important}a{color:#fde275}fieldset{border:1px solid #585452;border-radius:8px;margin:12px 0;padding:10px 12px}details{border:1px solid #393a40;border-radius:8px;padding:12px;margin:14px 0}summary{cursor:pointer;font-weight:700}button[aria-pressed="true"]{border-color:#facc15;color:#fde275}input[type="range"],input[type="checkbox"]{accent-color:#facc15}ol{line-height:1.65;padding-left:24px}#obs-source{overflow-wrap:anywhere}
 </style>
-<h1>CS2 GeForce NOW overlay preview</h1>
-<p>No OBS or Python. Open GeForce NOW in another desktop tab and share <strong>only that tab</strong>. Turn on <strong>Always on Top</strong> to float the trail and weapon badge over your game window. No video is uploaded. Use windowed or maximized gameplay if fullscreen hides the floating panel.</p>
-<section><button id="share">Share game tab</button><button id="stop" disabled>Stop sharing</button><button id="float" aria-pressed="false">Always on Top: Off</button><button id="record" disabled>Record preview</button><a id="download" hidden>Save recording</a></section>
-<p id="status" role="status">Nothing is being captured.</p>
-<p id="float-help" hidden><small>Floating windows are unavailable in this browser. You can still use the regular preview.</small></p>
-<canvas id="out" width="960" height="540" aria-label="Game stream with camera trail and weapon badge"></canvas>
-<section><label><input id="motion" type="checkbox" checked> Estimated camera trail</label><label><input id="guide" type="checkbox"> Adjust HUD crop</label><select id="weapon" aria-label="Weapon for sample or manual mode"></select><button id="learn" disabled>Learn current HUD</button><button id="forget">Clear samples</button><label><input id="manual" type="checkbox"> Manual icon</label></section>
-<p><small>The trail estimates movement from video; it does not read mouse input or detect firing. To teach automatic icons, turn on <b>Adjust HUD crop</b>, drag a tight box around the visible equipped-weapon graphic, then choose the weapon and click <b>Learn current HUD</b>. Changing the crop clears samples. Add more samples when needed. Unknown or hidden HUDs normally show no icon. Use <b>Manual icon</b> when the streamed HUD isn’t readable.</small></p>
+<h1>CS2 input overlay</h1>
+<fieldset id="setup">
+ <legend>How do you play?</legend>
+ <section><button id="choose-gfn">I play in GeForce NOW</button><button id="choose-obs">I use OBS</button></section>
+ <small>You can change this later in Settings → Play Mode.</small>
+</fieldset>
+<details id="settings">
+ <summary>Settings</summary>
+ <section><label for="play-mode">Play Mode</label><select id="play-mode">
+  <option value="">Choose how you play</option><option value="gfn">GeForce NOW (browser)</option><option value="obs">OBS (local Windows)</option>
+ </select></section>
+ <div id="appearance" hidden>
+  <p>Customize the browser overlay. Changes apply to the preview and floating window.</p>
+  <section><button id="compact">Compact preset</button><button id="stream-preset">Stream preset</button><button id="reset-layout">Reset layout</button></section>
+  <section><label for="size">Size <output id="size-value"></output></label><input id="size" type="range" min="70" max="130" step="5">
+   <label for="opacity">Opacity <output id="opacity-value"></output></label><input id="opacity" type="range" min="25" max="100" step="5">
+  </section>
+  <section><label for="corner">Preview position</label><select id="corner"><option value="left">Bottom left</option><option value="right">Bottom right</option><option value="top-left">Top left</option><option value="top-right">Top right</option></select>
+   <label for="trail-duration">Trail duration <output id="trail-value"></output></label><input id="trail-duration" type="range" min="500" max="4000" step="100">
+  </section>
+  <section><label><input id="motion" type="checkbox"> Camera trail</label><label><input id="badge" type="checkbox"> Weapon badge</label></section>
+  <small>Drag the separate Always on Top window to move it on your desktop.</small>
+ </div>
+</details>
+<div id="obs-help" hidden>
+ <h2>OBS setup for local Windows play</h2>
+ <ol><li>Build the project with <code>npm ci</code> and <code>npm run build</code> if you are running from source.</li>
+ <li>Open <code>start-obs-overlay.cmd</code> to run the local companion. Follow the repo's CS2 Game State Integration setup to turn on weapon detection.</li>
+ <li>Add this URL as an OBS <strong>Browser Source</strong>: <code id="obs-source">http://127.0.0.1:4457/?mode=overlay&amp;transparent=1&amp;companion=1</code></li></ol>
+ <p>Use the main overlay’s settings to change the keyboard and mouse layout. The Windows helper supplies CS2 mouse motion, not global keystrokes. OBS shows the overlay in your scene, not on top of the game itself.</p>
+ <a id="obs-app" hidden href="./">Open OBS overlay settings</a>
+</div>
+<div id="gfn-help" hidden>
+ <h2>GeForce NOW setup (no install)</h2>
+ <ol><li>Open GeForce NOW in a separate desktop browser tab.</li><li>Click <b>Share game tab</b> and pick just that tab. No video is uploaded.</li>
+ <li>Turn on <b>Always on Top</b> and put the floating window wherever you want it.</li></ol>
+ <p>Can’t see the floating window during play? Try maximizing the game tab instead of using fullscreen. The trail estimates camera movement from video. It can’t read your keys, mouse input, or shots.</p>
+ <section><button id="share">Share game tab</button><button id="stop" disabled>Stop sharing</button><button id="float" aria-pressed="false">Always on Top: Off</button><button id="record" disabled>Record preview</button><a id="download" hidden>Save recording</a></section>
+ <p id="float-help" hidden><small>Floating windows are unavailable in this browser. You can still use the regular preview.</small></p>
+</div>
+<section id="demo-tools" hidden><button id="demo" aria-pressed="false">Try demo</button><small>No game or screen sharing needed.</small></section>
+<p id="status" role="status"></p>
+<canvas id="out" width="960" height="540" aria-label="Game stream or demo with camera trail and weapon badge" hidden></canvas>
+<details id="hud-tools" hidden><summary>Weapon badge setup</summary>
+ <p>The game’s visible HUD is the only source. Teach a sample for each weapon you want recognized. Turn on <b>Adjust HUD crop</b>, drag a tight box around the equipped-weapon graphic, pick its name, then click <b>Learn current HUD</b>.</p>
+ <section><label><input id="guide" type="checkbox"> Adjust HUD crop</label><select id="weapon" aria-label="Weapon for sample or manual mode"></select><button id="learn" disabled>Learn current HUD</button><button id="forget">Clear samples</button><label><input id="manual" type="checkbox"> Manual icon</label></section>
+ <p><small>Changing the crop or stopping sharing clears samples. If the HUD is unreadable, use Manual icon and select the weapon yourself.</small></p>
+</details>
 <script id="catalog" type="application/json">__CATALOG__</script>
 <script>
 __CORE__
@@ -57,36 +98,66 @@ function draw(){
   }
  }
  if(now-lastMatch>680)shown=null;
- paintHud(ctx,out.height-114,now,false);
- if($('guide').checked){ctx.strokeStyle='#66e6ff';ctx.lineWidth=2;ctx.strokeRect(...box());}
+ paintHud(ctx,out.height,now,false);
+ if(prefs.badge&&$('guide').checked){ctx.strokeStyle='#66e6ff';ctx.lineWidth=2;ctx.strokeRect(...box());}
 }
-function paintHud(ctx,y,now,floating){
-
- if($('motion').checked){
-  ctx.fillStyle='#080b13dd';ctx.fillRect(16,y,176,98);
-  ctx.fillStyle='#f5ebd8';ctx.font='12px system-ui';ctx.fillText('Estimated camera trail',26,y+16);
-  if(!stream)ctx.fillText('Waiting for game tab',26,y+63);
-  const a=now-(path.at(-1)?.at??0);
-  if(path.length>1&&a<3100){
-   const first=path[0],reach=Math.max(1,...path.map(p=>Math.max(Math.abs(p.x-first.x)/74,Math.abs(p.y-first.y)/31)));
+function paintHud(ctx,height,now,floating,isDemo=false){
+ const width=ctx.canvas.width, size=prefs.size/100;
+ const right=prefs.corner.endsWith('right'), top=prefs.corner.startsWith('top');
+ const panelWidth= prefs.motion && prefs.badge ? 343 : prefs.motion ? 176 : 154;
+ const x=floating ? (width-panelWidth*size)/2 : right ? width-16-panelWidth*size : 16;
+ const y=floating ? (height-98*size)/2 : top ? 16 : height-16-98*size;
+ ctx.save();ctx.translate(x,y);ctx.scale(size,size);ctx.globalAlpha=prefs.opacity/100;
+ if(prefs.motion){
+  ctx.fillStyle='#080b13dd';ctx.fillRect(0,0,176,98);
+  ctx.fillStyle='#f5ebd8';ctx.font='12px system-ui';ctx.fillText(prefs.mode==='obs'?'Mouse movement demo':'Estimated camera trail',10,16);
+  if(!stream&&!isDemo)ctx.fillText('Waiting for game tab',10,63);
+  const points=isDemo?demoPath(now):path;
+  const a=isDemo?0:now-(points.at(-1)?.at??0);
+  if(points.length>1&&a<prefs.trailMs+100){
+   const first=points[0],reach=Math.max(1,...points.map(p=>Math.max(Math.abs(p.x-first.x)/74,Math.abs(p.y-first.y)/31)));
    const f=Math.min(3,1/reach);
-   ctx.save();ctx.beginPath();ctx.rect(20,y+22,168,73);ctx.clip();
-   ctx.lineWidth=2;ctx.strokeStyle='#facc15';ctx.globalAlpha=Math.min(1,1-(a-100)/3000);
-   ctx.beginPath();path.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](103+(p.x-first.x)*f,y+60+(p.y-first.y)*f));ctx.stroke();ctx.restore();
+   ctx.save();ctx.beginPath();ctx.rect(4,22,168,73);ctx.clip();
+   ctx.lineWidth=2;ctx.strokeStyle='#facc15';ctx.globalAlpha*=Math.min(1,1-(a-100)/prefs.trailMs);
+   ctx.beginPath();points.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](87+(p.x-first.x)*f,60+(p.y-first.y)*f));ctx.stroke();ctx.restore();
   }
  }
- const id=stream?($('manual').checked?$('weapon').value:shown):null;
- if(id&&images[id]?.complete&&images[id].naturalWidth){
-  ctx.fillStyle='#080b13dd';ctx.fillRect(205,y,154,98);
-  ctx.drawImage(images[id],226,y+9,112,40);
-  ctx.fillStyle='#facc15';ctx.font='bold 14px system-ui';ctx.fillText(catalog[id].label,216,y+68);
-  ctx.fillStyle='#f5ebd8';ctx.font='11px system-ui';ctx.fillText($('manual').checked?'Manual selection':'Matched HUD',216,y+85);
+ if(prefs.badge){
+  const offset=prefs.motion?189:0;
+  const id=isDemo?'weapon_ak47':stream?($('manual').checked?$('weapon').value:shown):null;
+  if(id&&images[id]?.complete&&images[id].naturalWidth){
+   ctx.fillStyle='#080b13dd';ctx.fillRect(offset,0,154,98);
+   ctx.drawImage(images[id],offset+21,9,112,40);
+   ctx.fillStyle='#facc15';ctx.font='bold 14px system-ui';ctx.fillText(catalog[id].label,offset+11,68);
+   ctx.fillStyle='#f5ebd8';ctx.font='11px system-ui';ctx.fillText(isDemo?'Sample equipped weapon':$('manual').checked?'Manual selection':'Matched HUD',offset+11,85);
+  } else if(floating){
+   ctx.fillStyle='#080b13dd';ctx.fillRect(offset,0,154,98);
+   ctx.fillStyle='#f5ebd8';ctx.font='600 12px system-ui';ctx.fillText('Equipped weapon',offset+11,23);
+   ctx.fillStyle='#c8c3bb';ctx.font='11px system-ui';
+   ctx.fillText(!stream?'Waiting for game tab':refs.size?'No HUD match':'Teach a HUD sample',offset+11,61);
+  }
  }
- else if(floating){
-  ctx.fillStyle='#080b13dd';ctx.fillRect(205,y,154,98);
-  ctx.fillStyle='#f5ebd8';ctx.font='600 12px system-ui';ctx.fillText('Equipped weapon',216,y+23);
-  ctx.fillStyle='#c8c3bb';ctx.font='11px system-ui';ctx.fillText(stream?'No HUD match':'Waiting for game tab',216,y+61);
+ ctx.restore();
+}
+function demoPath(now){
+ const n=6+Math.floor((now%3400)/100);
+ return Array.from({length:n},(_,i)=>({x:i*2.1,y:(Math.sin(i/6)*11-i*.2)}));
+}
+function drawDemo(now){
+ ctx.fillStyle='#1b2230';ctx.fillRect(0,0,out.width,out.height);
+ ctx.fillStyle='#f5ebd8';ctx.font='bold 24px system-ui';ctx.textAlign='center';
+ ctx.fillText('SIMULATED OVERLAY DEMO',out.width/2,245);
+ ctx.fillStyle='#c8c3bb';ctx.font='17px system-ui';
+ ctx.fillText('No game or screen capture is running',out.width/2,277);ctx.textAlign='start';
+ if(prefs.mode==='obs'){
+  for(const [i,key] of ['W','A','S','D'].entries()){
+   ctx.fillStyle=i===Math.floor(now/500)%4?'#facc15':'#323c50';
+   ctx.fillRect(363+i*60,312,50,44);
+   ctx.fillStyle=i===Math.floor(now/500)%4?'#171616':'#f5ebd8';
+   ctx.fillText(key,381+i*60,340);
+  }
  }
+ paintHud(ctx,out.height,now,false,true);
 }
 let pip=null,pipPending=false,pipFrame=0,lastDraw=-Infinity;
 const floatButton=$('float');
@@ -99,14 +170,15 @@ function floatLabel(){
 }
 function drive(){
  const now=performance.now();
- if(now-lastDraw>=40){lastDraw=now;draw();}
+ if(now-lastDraw>=40){lastDraw=now;if(demoTimer)drawDemo(now);else draw();}
 }
 floatButton.onclick=async()=>{
- if(!canFloat||pipPending)return;
+ if(!canFloat||pipPending||prefs.mode!=='gfn')return;
  if(pip&&!pip.closed){pip.close();return;}
  pipPending=true;floatButton.disabled=true;
  try {
-  const w=await window.documentPictureInPicture.requestWindow({width:380,height:158});
+  const w=await window.documentPictureInPicture.requestWindow({width:460,height:180});
+  if(prefs.mode!=='gfn'){w.close();return;}
   pip=w;floatLabel();
   w.addEventListener('pagehide',()=>{
    w.cancelAnimationFrame(pipFrame);
@@ -120,16 +192,16 @@ floatButton.onclick=async()=>{
   const title=d.createElement('span');title.textContent='CS2 overlay';
   const change=d.createElement('span');change.style.cssText='color:#c8c3bb;font-size:10px';
   header.append(title,change);
-  const floating=d.createElement('canvas');floating.width=376;floating.height=118;
+  const floating=d.createElement('canvas');floating.width=460;floating.height=136;
   floating.setAttribute('aria-label','Floating camera trail and equipped-weapon badge');
   floating.style.cssText='width:100%;height:auto;max-height:calc(100vh - 34px);object-fit:contain;display:block';
   d.body.append(header,floating);
   const c=floating.getContext('2d');
   const tick=()=>{
    drive();
-   const state=stream?'Sharing game tab':'Waiting for game tab';
+   const state=demoTimer?'Simulated demo':stream?'Sharing game tab':'Waiting for game tab';
    if(change.textContent!==state)change.textContent=state;
-   c.clearRect(0,0,376,118);paintHud(c,10,performance.now(),true);
+   c.clearRect(0,0,floating.width,floating.height);paintHud(c,floating.height,performance.now(),true,!!demoTimer);
    pipFrame=w.requestAnimationFrame(tick);
   };
   pipFrame=w.requestAnimationFrame(tick);
@@ -141,24 +213,28 @@ function end(){
  if(recorder?.state==='recording')recorder.stop();
  const previous=stream;stream=null;previous?.getTracks().forEach(t=>t.stop());video.srcObject=null;
  lastPixels=null;lastFrame=-1;path=[];reset();ctx.clearRect(0,0,out.width,out.height);
- $('share').disabled=false;$('stop').disabled=$('record').disabled=$('learn').disabled=true;status('Nothing is being captured. HUD samples cleared.');
+ $('share').disabled=!canShare;$('stop').disabled=$('record').disabled=$('learn').disabled=true;
+ refreshView();if(prefs.mode==='gfn')status('Nothing is being captured. HUD samples cleared.');
 }
 const canShare=window.isSecureContext&&typeof navigator.mediaDevices?.getDisplayMedia==='function';
 $('share').disabled=!canShare;
 if(!canShare)status('Tab sharing is unavailable here. Try a supported desktop browser if the library allows it.');
 $('share').onclick=async()=>{
- if(starting||stream)return;starting=true;$('share').disabled=true;
+ if(starting||stream||prefs.mode!=='gfn')return;stopDemo();starting=true;const requestMode=modeVersion;$('share').disabled=true;
  try{
   const s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60},displaySurface:'browser'},audio:false,monitorTypeSurfaces:'exclude',selfBrowserSurface:'exclude',surfaceSwitching:'exclude'});
+  if(requestMode!==modeVersion){s.getTracks().forEach(t=>t.stop());return;}
   const t=s.getVideoTracks()[0];
   if(t?.getSettings().displaySurface!=='browser'){
    s.getTracks().forEach(x=>x.stop());throw Error('Select the GeForce NOW browser tab, not a window or entire screen.');
   }
-  stream=s;t.addEventListener('ended',end,{once:true});video.srcObject=s;await video.play();
+  stream=s;t.addEventListener('ended',()=>{if(stream===s)end();},{once:true});video.srcObject=s;await video.play();
+  if(stream!==s)return;
+  refreshView();
   $('stop').disabled=$('learn').disabled=false;$('record').disabled=!out.captureStream||!window.MediaRecorder;
   status('Sharing one tab. Return to GeForce NOW to play.');interval=setInterval(drive,45);
- }catch(e){if(stream)end();status(e.name==='NotAllowedError'?'Tab sharing was cancelled or blocked by the browser.':e.message);$('share').disabled=false;}
- finally{starting=false;}
+ }catch(e){if(requestMode===modeVersion){if(stream)end();status(e.name==='NotAllowedError'?'Tab sharing was cancelled or blocked by the browser.':e.message);}}
+ finally{starting=false;$('share').disabled=!canShare||!!stream;}
 };
 $('stop').onclick=end;
 $('learn').onclick=()=>{
@@ -169,8 +245,71 @@ $('learn').onclick=()=>{
 };
 $('forget').onclick=()=>{reset();status('HUD samples cleared.');};
 $('manual').onchange=()=>reset(false);
+let prefs;
+try {prefs=readPrefs(window.localStorage);}catch{prefs=normalizePrefs(null);}
+let demoTimer=0,modeVersion=0;
+const fromApp=new URLSearchParams(location.search).get('launcher')==='1' && /^https?:$/.test(location.protocol);
+$('obs-app').hidden=!fromApp;
+function refreshView(){
+ $('setup').hidden=prefs.mode!==null;
+ $('gfn-help').hidden=$('appearance').hidden=prefs.mode!=='gfn';
+ $('obs-help').hidden=prefs.mode!=='obs';
+ $('demo-tools').hidden=prefs.mode===null;
+ $('hud-tools').hidden=prefs.mode!=='gfn'||!prefs.badge;
+ out.hidden=!stream&&!demoTimer;
+ $('demo').disabled=!!stream;
+}
+function stopDemo(){
+ if(demoTimer)clearInterval(demoTimer);
+ demoTimer=0;$('demo').setAttribute('aria-pressed','false');$('demo').textContent='Try demo';
+ refreshView();
+}
+function updatePrefs(patch){
+ const previous=prefs.mode;
+ prefs=normalizePrefs({...prefs,...patch});
+ try{localStorage.setItem(PREF_STORAGE,JSON.stringify(prefs));}catch{}
+ if(prefs.mode!==previous){
+  modeVersion++;
+  stopDemo();
+  if(stream)end();
+  if(pip&&!pip.closed)pip.close();
+  status(prefs.mode==='gfn'?(canShare?'Ready. Share the GeForce NOW tab or try the demo.':'Tab sharing is unavailable here. You can still try the demo.'):'');
+ }
+ syncPrefs();
+}
+function syncPrefs(){
+ $('play-mode').value=prefs.mode??'';
+ for(const id of ['size','opacity','corner'])$(id).value=prefs[id];
+ $('motion').checked=prefs.motion;$('badge').checked=prefs.badge;
+ $('trail-duration').value=prefs.trailMs;
+ $('size-value').textContent=prefs.size+'%';
+ $('opacity-value').textContent=prefs.opacity+'%';
+ $('trail-value').textContent=(prefs.trailMs/1000).toFixed(1)+' s';
+ refreshView();
+}
+function choose(mode){updatePrefs({mode});$('settings').open=true;$('play-mode').focus();}
+$('choose-gfn').onclick=()=>choose('gfn');
+$('choose-obs').onclick=()=>choose('obs');
+$('play-mode').onchange=e=>updatePrefs({mode:e.target.value});
+for(const id of ['size','opacity'])$(id).oninput=e=>updatePrefs({[id]:Number(e.target.value)});
+$('trail-duration').oninput=e=>updatePrefs({trailMs:Number(e.target.value)});
+$('corner').onchange=e=>updatePrefs({corner:e.target.value});
+for(const id of ['motion','badge'])$(id).onchange=e=>updatePrefs({[id]:e.target.checked});
+$('compact').onclick=()=>updatePrefs(PREVIEW_PRESETS.Compact);
+$('stream-preset').onclick=()=>updatePrefs(PREVIEW_PRESETS.Stream);
+$('reset-layout').onclick=()=>updatePrefs({...normalizePrefs(null),mode:prefs.mode});
+$('demo').onclick=()=>{
+ if(stream||!prefs.mode)return;
+ if(demoTimer){stopDemo();status(prefs.mode==='gfn'?'Ready to share the game tab.':'');return;}
+ demoTimer=setInterval(drive,45);refreshView();drive();
+ $('demo').textContent='Stop demo';$('demo').setAttribute('aria-pressed','true');
+ status('Showing simulated input. No game tab is being captured.');
+};
+syncPrefs();
+if(fromApp)$('settings').open=true;
+status(prefs.mode==='gfn'?(canShare?'Ready. Share the GeForce NOW tab or try the demo.':'Tab sharing is unavailable here. You can still try the demo.'):'');
 function point(e){const b=out.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)),y:Math.max(0,Math.min(1,(e.clientY-b.top)/b.height))};}
-out.onpointerdown=e=>{if(!$('guide').checked||!stream||e.button!==0)return;const {x,y}=point(e);drag={x,y,ex:x,ey:y};out.setPointerCapture(e.pointerId);};
+out.onpointerdown=e=>{if(!prefs.badge||!$('guide').checked||!stream||e.button!==0)return;const {x,y}=point(e);drag={x,y,ex:x,ey:y};out.setPointerCapture(e.pointerId);};
 out.onpointermove=e=>{if(drag){const {x,y}=point(e);drag.ex=x;drag.ey=y;}};
 out.onpointerup=e=>{if(!drag)return;out.onpointermove(e);const [x,y,w,h]=box(),old=rect;drag=null;if(w>=15&&h>=10){rect=[x/out.width,y/out.height,w/out.width,h/out.height];if(rect.some((v,i)=>Math.abs(v-old[i])>.001)){reset();status('HUD crop set. Learn a sample for each weapon you want detected.');}}};
 out.onpointercancel=()=>drag=null;

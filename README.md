@@ -261,6 +261,11 @@ The automated tests cover sizing logic inputs, look-only and firing paths, fade/
 
 ## GeForce NOW browser preview (no install)
 
+In the main overlay, use **Settings → Play Mode → Open Play Mode settings**.
+Choose **I play in GeForce NOW** or **I use OBS** on the setup page. You can
+change your choice under **Settings → Play Mode** later. **Try demo** runs
+with simulated input and does not ask to share your screen.
+
 Open the standalone HTML in desktop Chrome or Edge. Share only the GeForce NOW
 tab, then turn on **Always on Top** to float the camera trail and weapon badge
 over a windowed game. Screen sharing estimates camera movement and learns the

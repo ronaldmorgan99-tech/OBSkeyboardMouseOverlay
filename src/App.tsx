@@ -1231,6 +1231,14 @@ export default function App() {
             </div>
 
             <div className="space-y-8">
+              <section className="p-4 bg-yellow-500/5 border border-yellow-500/10 rounded-lg space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-widest text-yellow-400">Play Mode</h3>
+                <p className="text-sm text-white/75">Choose GeForce NOW for browser play or OBS for the local Windows setup.</p>
+                <a className="inline-block text-sm text-yellow-300 underline"
+                   href={import.meta.env.BASE_URL + 'CS2-GeForce-NOW-Always-on-Top.html?launcher=1'}>
+                  Open Play Mode settings
+                </a>
+              </section>
               {/* Visual Fidelity */}
               <section className="p-4 bg-yellow-500/5 border border-yellow-500/10 rounded-lg space-y-4">
                 <div className="flex items-center gap-2 mb-2">
