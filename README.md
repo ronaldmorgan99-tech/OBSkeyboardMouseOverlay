@@ -241,7 +241,7 @@ This copy adds a real relative-motion trail. Moving is enough to start the trail
 3. Double-click `start-obs-overlay.cmd` or run `py companion/server.py`. Leave that terminal open while streaming. Look for “Windows mouse input ready.”
 4. In OBS, add a **Browser Source**, uncheck **Local file**, and paste `http://127.0.0.1:4457/?mode=overlay&transparent=1&companion=1`. Start at 1560×650, 60 FPS if using a custom frame rate. Click **Interact** to try browser key events; return focus to CS2 to test the companion's mouse capture. If port 4457 is occupied, stop the conflicting process before launching.
 
-Valve's Game State Integration supplies the actually equipped rifle, not a guess based on a key press. AK-47, M4A4, and M4A1-S use original schematic silhouettes. Unsupported weapons, spectators, holstered weapons, and data older than five seconds do not display a rifle. The companion binds to loopback only. It verifies a local GSI token, forwards only live mouse data while `cs2.exe` is foreground, and does not record global keys, read game memory, inject, or send inputs to CS2. The existing browser keyboard and external WebSocket keyboard inputs are unchanged. Without an existing global keyboard provider, OBS browser key events still require the overlay page to be focused.
+Valve's Game State Integration supplies the actually equipped weapon, not a guess based on a key press. The overlay includes original SVG artwork for all 34 supported firearms plus the Zeus x27. For artwork changes, use the [icon naming and design guide](src/weapon-icons/README.md). If an icon is missing, the badge shows the weapon name; AK-47, M4A4, and M4A1-S also have built-in backup artwork. Knives, grenades, spectators, holstered weapons, and data older than five seconds do not display a badge. The companion binds to loopback only. It verifies a local GSI token, forwards only live mouse data while `cs2.exe` is foreground, and does not record global keys, read game memory, inject, or send inputs to CS2. The existing browser keyboard and external WebSocket keyboard inputs are unchanged. Without an existing global keyboard provider, OBS browser key events still require the overlay page to be focused.
 
 ### Existing browser and WebSocket modes
 
@@ -252,8 +252,19 @@ Browser fallback tracks `movementX` and `movementY` while the overlay receives e
 ```text
 npm run lint
 npm run build
-node --test tests/trail.test.ts
+node --test tests/trail.test.ts tests/weapon-catalog.test.ts
 python -m unittest discover -s tests
 ```
 
-The automated tests cover sizing logic inputs, look-only and firing paths, fade/reset, bounded high-rate sampling, local access controls, rifle switching, spectator and stale data, and HTTP event transport. The Windows live check is separate: open a CS2 practice map with each rifle, confirm the Browser Source while CS2 has focus, swing and spray, then alt-tab and check that the companion stops recording movement. A Linux build and simulated GSI packets do not replace this check.
+The automated tests cover sizing logic inputs, look-only and firing paths, fade/reset, bounded high-rate sampling, local access controls, weapon switching, spectator and stale data, and HTTP event transport. The Windows live check is separate: open a CS2 practice map with each rifle, confirm the Browser Source while CS2 has focus, swing and spray, then alt-tab and check that the companion stops recording movement. A Linux build and simulated GSI packets do not replace this check.
+
+
+## GeForce NOW browser preview (no install)
+
+Open the standalone HTML in desktop Chrome or Edge. Share only the GeForce NOW
+tab, then turn on **Always on Top** to float the camera trail and weapon badge
+over a windowed game. Screen sharing estimates camera movement and learns the
+equipped weapon from a HUD crop; it does not provide raw mouse input,
+keyboard events, or Valve Game State Integration. See the
+[browser preview guide](tools/gfn-preview/README.md) for the build command
+and setup steps. The GeForce NOW mouse extension and the OBS radar are unchanged.

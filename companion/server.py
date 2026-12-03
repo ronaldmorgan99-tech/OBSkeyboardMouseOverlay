@@ -17,7 +17,7 @@ HOST=f"127.0.0.1:{PORT}"
 ORIGIN=f"http://{HOST}"
 ROOT=Path(__file__).resolve().parents[1]
 FRESH=5
-WEAPONS={"weapon_ak47","weapon_m4a1","weapon_m4a1_silencer"}
+WEAPON_CATALOG=json.loads((ROOT/"weapon-catalog.json").read_text(encoding="utf-8"))
 CFG=(Path(__file__).with_name("gamestate_integration_obs_overlay.example.cfg")).read_text(encoding="ascii")
 
 def equipped(data):
@@ -32,7 +32,9 @@ def equipped(data):
     inventory=player.get("weapons")
     if not isinstance(inventory,dict): return None
     active=[w.get("name") for w in inventory.values() if isinstance(w,dict) and w.get("state") in ("active","reloading")]
-    return active[0] if len(active)==1 and isinstance(active[0],str) and active[0] in WEAPONS else None
+    if len(active)!=1 or not isinstance(active[0],str): return None
+    name=WEAPON_CATALOG["aliases"].get(active[0],active[0])
+    return name if name in WEAPON_CATALOG["labels"] else None
 
 class State:
     def __init__(self,token):

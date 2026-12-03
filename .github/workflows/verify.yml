@@ -20,6 +20,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
-      - run: node --test tests/trail.test.ts
+      - run: node --test tests/trail.test.ts tests/weapon-catalog.test.ts tools/gfn-preview/core.test.mjs
       - run: python -m unittest discover -s tests
       - run: python -m py_compile companion/raw_mouse.py
+      - run: python tools/gfn-preview/build.py dist/CS2-GeForce-NOW-Always-on-Top.html

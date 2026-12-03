@@ -5,7 +5,7 @@ import threading
 import time
 import unittest
 
-from companion.server import Handler, State, equipped, ORIGIN, HOST
+from companion.server import Handler, State, equipped, ORIGIN, HOST, WEAPON_CATALOG
 
 def gsi(weapon, state="active", steamid="123"):
     return {"auth":{"token":"test-token"},"provider":{"appid":730,"steamid":"123"},
@@ -35,9 +35,18 @@ class TestCompanion(unittest.TestCase):
     def test_gsi_filter(self):
         self.assertIsNone(equipped(gsi("weapon_ak47",steamid="456")))
         self.assertIsNone(equipped(gsi("weapon_ak47","holstered")))
-        self.assertIsNone(equipped(gsi("weapon_awp")))
+        self.assertIsNone(equipped(gsi("weapon_knife")))
+        self.assertIsNone(equipped(gsi("weapon_flashbang")))
+        self.assertIsNone(equipped(gsi("weapon_c4")))
         self.assertIsNone(equipped({}))
         self.assertEqual(equipped(gsi("weapon_m4a1_silencer","reloading")),"weapon_m4a1_silencer")
+    def test_all_catalog_weapons(self):
+        for weapon in WEAPON_CATALOG["labels"]:
+            with self.subTest(weapon=weapon):
+                self.assertEqual(equipped(gsi(weapon)),weapon)
+        for alternate, canonical in WEAPON_CATALOG["aliases"].items():
+            with self.subTest(alternate=alternate):
+                self.assertEqual(equipped(gsi(alternate)),canonical)
     def test_server_and_stream(self):
         self.assertEqual(self.request("GET","/?companion=1")[0],200)
         self.assertEqual(self.request("GET","/events",headers={"Host":HOST,"Origin":"https://unrelated.example"})[0],403)
@@ -57,9 +66,9 @@ class TestCompanion(unittest.TestCase):
         self.assertEqual(next_message(),{"type":"capture","ready":False})
         self.assertEqual(next_message(),{"type":"weapon","weapon":None})
         self.assertEqual(next_message(),{"type":"buttons","buttons":[]})
-        for weapon in ("weapon_ak47","weapon_m4a1","weapon_m4a1_silencer","weapon_awp"):
+        for weapon in ("weapon_ak47","weapon_m4a1","weapon_m4a1_silencer","weapon_awp","weapon_glock","weapon_knife"):
             self.assertEqual(self.request("POST","/gsi",json.dumps(gsi(weapon)))[0],204)
-            self.assertEqual(next_message(),{"type":"weapon","weapon":weapon if weapon!="weapon_awp" else None})
+            self.assertEqual(next_message(),{"type":"weapon","weapon":weapon if weapon!="weapon_knife" else None})
         self.server.state.motion(30,-15,False)
         self.assertEqual(next_message(),{"type":"motion","points":[[30,-15,False]]})
         self.server.state.motion(-4,25,True)
