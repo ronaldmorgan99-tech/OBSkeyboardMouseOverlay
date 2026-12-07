@@ -23,25 +23,6 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": [
-    "src",
-    "server",
-    "server.ts",
-    "scripts",
-    "tests",
-    "vite.config.ts"
-  ],
-  "exclude": [
-    "node_modules",
-    "dist",
-    "dist-server",
-    "src-tauri",
-    "app",
-    "lib",
-    "pages",
-    "components",
-    ".next",
-    "next.config.*",
-    "next-env.d.ts"
-  ]
+  "include": ["src", "vite.config.ts"],
+  "exclude": ["node_modules", "dist", "src-tauri"]
 }

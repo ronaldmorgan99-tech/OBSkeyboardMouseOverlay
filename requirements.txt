@@ -1,0 +1,7 @@
+# Auto-detected requirements
+pyinstaller>=6.0.0
+ctypes
+argparse
+mimetypes
+secrets
+raw_mouse

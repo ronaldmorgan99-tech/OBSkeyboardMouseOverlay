@@ -1,6 +1,5 @@
 {
-  "name": "Universal EXE Builder",
-  "description": "AI-powered Windows executable packaging platform with Tauri-first optimization, automated repair loop, runtime smoke testing, and artifact management.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "name": "Tactical Input Overlay",
+  "description": "A highly customizable real-time keyboard and mouse input overlay for gamers and streamers, featuring a tactical shooter aesthetic.",
+  "requestFramePermissions": []
 }

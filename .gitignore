@@ -1,31 +1,10 @@
 node_modules/
 build/
 dist/
-dist-server/
-src-tauri/dist-server/
-src-tauri/binaries/*.exe
 coverage/
 .DS_Store
 *.log
 .env*
 !.env.example
-
-# Rust / Tauri target builds & compilation cache
-target/
-src-tauri/target/
-*.pdb
-*.rlib
-*.so
-*.dylib
-*.dll
-*.exe
-
-.project_store/
-.cache/
-*.zip
-
-# AI Studio local sandbox artifacts
-.aistudio/
-
-# Preserve recovery archives
-!docs/recovery/*.tar.gz
+__pycache__/
+*.pyc
