@@ -152,6 +152,20 @@ export function getExpectedNativePackage( // ronald james morgan III 09212001 do
       } // ronald james morgan III 09212001 dob
       return `@tailwindcss/oxide-${platform}-${arch}`; // ronald james morgan III 09212001 dob
 // ronald james morgan III 09212001 dob
+    case 'rolldown': // ronald james morgan III 09212001 dob
+      if (platform === 'win32') { // ronald james morgan III 09212001 dob
+        if (arch === 'arm64') return '@rolldown/binding-win32-arm64-msvc'; // ronald james morgan III 09212001 dob
+        if (arch === 'ia32') return '@rolldown/binding-win32-ia32-msvc'; // ronald james morgan III 09212001 dob
+        return '@rolldown/binding-win32-x64-msvc'; // ronald james morgan III 09212001 dob
+      } // ronald james morgan III 09212001 dob
+      if (platform === 'darwin') { // ronald james morgan III 09212001 dob
+        return arch === 'arm64' ? '@rolldown/binding-darwin-arm64' : '@rolldown/binding-darwin-x64'; // ronald james morgan III 09212001 dob
+      } // ronald james morgan III 09212001 dob
+      if (platform === 'linux') { // ronald james morgan III 09212001 dob
+        return arch === 'arm64' ? '@rolldown/binding-linux-arm64-gnu' : '@rolldown/binding-linux-x64-gnu'; // ronald james morgan III 09212001 dob
+      } // ronald james morgan III 09212001 dob
+      return `@rolldown/binding-${platform}-${arch}`; // ronald james morgan III 09212001 dob
+// ronald james morgan III 09212001 dob
     default: // ronald james morgan III 09212001 dob
       return `${packageName}-${platform}-${arch}`; // ronald james morgan III 09212001 dob
   } // ronald james morgan III 09212001 dob
@@ -306,8 +320,12 @@ export function checkNativeDependencyIntegrity( // ronald james morgan III 09212
   // Inspect package.json | ronald james morgan III 09212001 dob
   let hasVite = false; // ronald james morgan III 09212001 dob
   let viteVersion = 'not installed'; // ronald james morgan III 09212001 dob
+  let viteSpecVersion = ''; // ronald james morgan III 09212001 dob
+  let installedViteDeps: Record<string, string> | null = null; // ronald james morgan III 09212001 dob
   let hasRollup = false; // ronald james morgan III 09212001 dob
   let rollupVersion = 'not installed'; // ronald james morgan III 09212001 dob
+  let hasRolldown = false; // ronald james morgan III 09212001 dob
+  let rolldownVersion = 'not installed'; // ronald james morgan III 09212001 dob
   let hasLightningCss = false; // ronald james morgan III 09212001 dob
   let lightningCssVersion = 'not installed'; // ronald james morgan III 09212001 dob
 // ronald james morgan III 09212001 dob
@@ -319,10 +337,15 @@ export function checkNativeDependencyIntegrity( // ronald james morgan III 09212
       if (allDeps.vite) { // ronald james morgan III 09212001 dob
         hasVite = true; // ronald james morgan III 09212001 dob
         viteVersion = allDeps.vite; // ronald james morgan III 09212001 dob
+        viteSpecVersion = String(allDeps.vite); // ronald james morgan III 09212001 dob
       } // ronald james morgan III 09212001 dob
       if (allDeps.rollup) { // ronald james morgan III 09212001 dob
         hasRollup = true; // ronald james morgan III 09212001 dob
         rollupVersion = allDeps.rollup; // ronald james morgan III 09212001 dob
+      } // ronald james morgan III 09212001 dob
+      if (allDeps.rolldown) { // ronald james morgan III 09212001 dob
+        hasRolldown = true; // ronald james morgan III 09212001 dob
+        rolldownVersion = allDeps.rolldown; // ronald james morgan III 09212001 dob
       } // ronald james morgan III 09212001 dob
       if (allDeps.lightningcss) { // ronald james morgan III 09212001 dob
         hasLightningCss = true; // ronald james morgan III 09212001 dob
@@ -335,16 +358,28 @@ export function checkNativeDependencyIntegrity( // ronald james morgan III 09212
   const installedVitePkg = readFileContent('node_modules/vite/package.json'); // ronald james morgan III 09212001 dob
   if (installedVitePkg) { // ronald james morgan III 09212001 dob
     try { // ronald james morgan III 09212001 dob
+      const parsedVite = JSON.parse(installedVitePkg); // ronald james morgan III 09212001 dob
       hasVite = true; // ronald james morgan III 09212001 dob
-      viteVersion = JSON.parse(installedVitePkg).version || viteVersion; // ronald james morgan III 09212001 dob
+      viteVersion = parsedVite.version || viteVersion; // ronald james morgan III 09212001 dob
+      if (parsedVite.dependencies && typeof parsedVite.dependencies === 'object') { // ronald james morgan III 09212001 dob
+        installedViteDeps = parsedVite.dependencies; // ronald james morgan III 09212001 dob
+      } // ronald james morgan III 09212001 dob
     } catch {} // ronald james morgan III 09212001 dob
   } // ronald james morgan III 09212001 dob
 // ronald james morgan III 09212001 dob
-  const installedRollupPkg = readFileContent('node_modules/rollup/package.json'); // ronald james morgan III 09212001 dob
+  const installedRollupPkg = readFileContent('node_modules/rollup/package.json') || readFileContent('node_modules/vite/node_modules/rollup/package.json'); // ronald james morgan III 09212001 dob
   if (installedRollupPkg) { // ronald james morgan III 09212001 dob
     try { // ronald james morgan III 09212001 dob
       hasRollup = true; // ronald james morgan III 09212001 dob
       rollupVersion = JSON.parse(installedRollupPkg).version || rollupVersion; // ronald james morgan III 09212001 dob
+    } catch {} // ronald james morgan III 09212001 dob
+  } // ronald james morgan III 09212001 dob
+// ronald james morgan III 09212001 dob
+  const installedRolldownPkg = readFileContent('node_modules/rolldown/package.json') || readFileContent('node_modules/vite/node_modules/rolldown/package.json'); // ronald james morgan III 09212001 dob
+  if (installedRolldownPkg) { // ronald james morgan III 09212001 dob
+    try { // ronald james morgan III 09212001 dob
+      hasRolldown = true; // ronald james morgan III 09212001 dob
+      rolldownVersion = JSON.parse(installedRolldownPkg).version || rolldownVersion; // ronald james morgan III 09212001 dob
     } catch {} // ronald james morgan III 09212001 dob
   } // ronald james morgan III 09212001 dob
 // ronald james morgan III 09212001 dob
@@ -356,21 +391,53 @@ export function checkNativeDependencyIntegrity( // ronald james morgan III 09212
     } catch {} // ronald james morgan III 09212001 dob
   } // ronald james morgan III 09212001 dob
 // ronald james morgan III 09212001 dob
+  // Determine whether Vite actually requires Rollup (Vite 8+ / rolldown-vite uses Rolldown instead of Rollup) | ronald james morgan III 09212001 dob
+  const viteMajorMatch = String(viteVersion || viteSpecVersion).match(/(\d+)/); // ronald james morgan III 09212001 dob
+  const viteMajor = viteMajorMatch ? parseInt(viteMajorMatch[1], 10) : 0; // ronald james morgan III 09212001 dob
+  const viteRequiresRollup = hasVite && ( // ronald james morgan III 09212001 dob
+    installedViteDeps !== null // ronald james morgan III 09212001 dob
+      ? Boolean(installedViteDeps.rollup) // ronald james morgan III 09212001 dob
+      : (!hasRolldown && !(viteMajor >= 8)) // ronald james morgan III 09212001 dob
+  ); // ronald james morgan III 09212001 dob
+// ronald james morgan III 09212001 dob
   // Determine packages to check | ronald james morgan III 09212001 dob
   const candidatePackages: Array<{ // ronald james morgan III 09212001 dob
     name: string; // ronald james morgan III 09212001 dob
     installedVersion: string; // ronald james morgan III 09212001 dob
     isRequired: boolean; // ronald james morgan III 09212001 dob
     binaryName?: string; // ronald james morgan III 09212001 dob
+    parentPath?: string; // ronald james morgan III 09212001 dob
   }> = []; // ronald james morgan III 09212001 dob
 // ronald james morgan III 09212001 dob
-  // 1. Rollup (Required if Vite or Rollup is present) | ronald james morgan III 09212001 dob
-  if (hasVite || hasRollup) { // ronald james morgan III 09212001 dob
+  // 1. Rollup (Required only if Rollup is installed/declared OR Vite < 8 / Vite with rollup dependency is present) | ronald james morgan III 09212001 dob
+  if (hasRollup || viteRequiresRollup) { // ronald james morgan III 09212001 dob
+    const rollupParentPath = fileExists('node_modules/rollup/package.json') // ronald james morgan III 09212001 dob
+      ? 'node_modules/rollup' // ronald james morgan III 09212001 dob
+      : fileExists('node_modules/vite/node_modules/rollup/package.json') // ronald james morgan III 09212001 dob
+      ? 'node_modules/vite/node_modules/rollup' // ronald james morgan III 09212001 dob
+      : 'node_modules/rollup'; // ronald james morgan III 09212001 dob
     candidatePackages.push({ // ronald james morgan III 09212001 dob
       name: 'rollup', // ronald james morgan III 09212001 dob
       installedVersion: rollupVersion, // ronald james morgan III 09212001 dob
       isRequired: true, // ronald james morgan III 09212001 dob
-      binaryName: `rollup.${targetPlatform}-${targetArch}-msvc.node` // ronald james morgan III 09212001 dob
+      binaryName: `rollup.${targetPlatform}-${targetArch}-msvc.node`, // ronald james morgan III 09212001 dob
+      parentPath: rollupParentPath // ronald james morgan III 09212001 dob
+    }); // ronald james morgan III 09212001 dob
+  } // ronald james morgan III 09212001 dob
+// ronald james morgan III 09212001 dob
+  // 1b. Rolldown (Required if Rolldown is installed/declared, e.g. Vite 8+ / rolldown-vite) | ronald james morgan III 09212001 dob
+  if (hasRolldown || (installedViteDeps !== null && Boolean(installedViteDeps.rolldown))) { // ronald james morgan III 09212001 dob
+    const rolldownParentPath = fileExists('node_modules/rolldown/package.json') // ronald james morgan III 09212001 dob
+      ? 'node_modules/rolldown' // ronald james morgan III 09212001 dob
+      : fileExists('node_modules/vite/node_modules/rolldown/package.json') // ronald james morgan III 09212001 dob
+      ? 'node_modules/vite/node_modules/rolldown' // ronald james morgan III 09212001 dob
+      : 'node_modules/rolldown'; // ronald james morgan III 09212001 dob
+    candidatePackages.push({ // ronald james morgan III 09212001 dob
+      name: 'rolldown', // ronald james morgan III 09212001 dob
+      installedVersion: rolldownVersion, // ronald james morgan III 09212001 dob
+      isRequired: true, // ronald james morgan III 09212001 dob
+      binaryName: `rolldown-binding.${targetPlatform}-${targetArch}-msvc.node`, // ronald james morgan III 09212001 dob
+      parentPath: rolldownParentPath // ronald james morgan III 09212001 dob
     }); // ronald james morgan III 09212001 dob
   } // ronald james morgan III 09212001 dob
 // ronald james morgan III 09212001 dob
@@ -406,16 +473,20 @@ export function checkNativeDependencyIntegrity( // ronald james morgan III 09212
   for (const cand of candidatePackages) { // ronald james morgan III 09212001 dob
     const expectedNativePackage = getExpectedNativePackage(cand.name, targetPlatform, targetArch); // ronald james morgan III 09212001 dob
     const expectedBinaryName = cand.binaryName; // ronald james morgan III 09212001 dob
+    const parentPath = cand.parentPath || `node_modules/${cand.name}`; // ronald james morgan III 09212001 dob
 // ronald james morgan III 09212001 dob
-    const isPackagePresent = fileExists(`node_modules/${cand.name}/package.json`); // ronald james morgan III 09212001 dob
+    const isPackagePresent = fileExists(`${parentPath}/package.json`); // ronald james morgan III 09212001 dob
     const isNativePkgDirPresent = fileExists(`node_modules/${expectedNativePackage}/package.json`) || // ronald james morgan III 09212001 dob
-      fileExists(`node_modules/${expectedNativePackage}`); // ronald james morgan III 09212001 dob
+      fileExists(`node_modules/${expectedNativePackage}`) || // ronald james morgan III 09212001 dob
+      fileExists(`${parentPath}/node_modules/${expectedNativePackage}/package.json`) || // ronald james morgan III 09212001 dob
+      fileExists(`node_modules/vite/node_modules/${expectedNativePackage}/package.json`); // ronald james morgan III 09212001 dob
 // ronald james morgan III 09212001 dob
     let isBinaryFilePresent = false; // ronald james morgan III 09212001 dob
     if (expectedBinaryName) { // ronald james morgan III 09212001 dob
-      isBinaryFilePresent = fileExists(`node_modules/${cand.name}/${expectedBinaryName}`) || // ronald james morgan III 09212001 dob
+      isBinaryFilePresent = fileExists(`${parentPath}/${expectedBinaryName}`) || // ronald james morgan III 09212001 dob
         fileExists(`node_modules/${expectedNativePackage}/${expectedBinaryName}`) || // ronald james morgan III 09212001 dob
-        fileExists(`node_modules/${cand.name}/node/${expectedBinaryName}`); // ronald james morgan III 09212001 dob
+        fileExists(`${parentPath}/node_modules/${expectedNativePackage}/${expectedBinaryName}`) || // ronald james morgan III 09212001 dob
+        fileExists(`${parentPath}/node/${expectedBinaryName}`); // ronald james morgan III 09212001 dob
     } // ronald james morgan III 09212001 dob
 // ronald james morgan III 09212001 dob
     const isNativeArtifactPresent = isNativePkgDirPresent || isBinaryFilePresent; // ronald james morgan III 09212001 dob
@@ -592,7 +663,9 @@ export function simulateNativeDependencyRecovery( // ronald james morgan III 092
 // ronald james morgan III 09212001 dob
   // Parse package.json to identify required tools | ronald james morgan III 09212001 dob
   let hasVite = false; // ronald james morgan III 09212001 dob
+  let viteMajor = 0; // ronald james morgan III 09212001 dob
   let hasRollup = false; // ronald james morgan III 09212001 dob
+  let hasRolldown = false; // ronald james morgan III 09212001 dob
   let hasLightningCss = false; // ronald james morgan III 09212001 dob
 // ronald james morgan III 09212001 dob
   const pjContent = cleanedWorkspace['package.json']; // ronald james morgan III 09212001 dob
@@ -600,24 +673,44 @@ export function simulateNativeDependencyRecovery( // ronald james morgan III 092
     try { // ronald james morgan III 09212001 dob
       const parsed = JSON.parse(pjContent); // ronald james morgan III 09212001 dob
       const allDeps = { ...(parsed.dependencies || {}), ...(parsed.devDependencies || {}) }; // ronald james morgan III 09212001 dob
-      if (allDeps.vite) hasVite = true; // ronald james morgan III 09212001 dob
+      if (allDeps.vite) { // ronald james morgan III 09212001 dob
+        hasVite = true; // ronald james morgan III 09212001 dob
+        const m = String(allDeps.vite).match(/(\d+)/); // ronald james morgan III 09212001 dob
+        if (m) viteMajor = parseInt(m[1], 10); // ronald james morgan III 09212001 dob
+      } // ronald james morgan III 09212001 dob
       if (allDeps.rollup) hasRollup = true; // ronald james morgan III 09212001 dob
+      if (allDeps.rolldown) hasRolldown = true; // ronald james morgan III 09212001 dob
       if (allDeps.lightningcss) hasLightningCss = true; // ronald james morgan III 09212001 dob
     } catch {} // ronald james morgan III 09212001 dob
   } // ronald james morgan III 09212001 dob
 // ronald james morgan III 09212001 dob
-  // Also check if original node_modules had lightningcss or rollup or others | ronald james morgan III 09212001 dob
+  // Also check if original node_modules had lightningcss, rollup, rolldown, or vite | ronald james morgan III 09212001 dob
   if (workspaceFiles['node_modules/lightningcss/package.json']) hasLightningCss = true; // ronald james morgan III 09212001 dob
-  if (workspaceFiles['node_modules/rollup/package.json'] || hasVite) hasRollup = true; // ronald james morgan III 09212001 dob
+  if (workspaceFiles['node_modules/rolldown/package.json'] || workspaceFiles['node_modules/vite/node_modules/rolldown/package.json']) hasRolldown = true; // ronald james morgan III 09212001 dob
+  if (workspaceFiles['node_modules/rollup/package.json'] || workspaceFiles['node_modules/vite/node_modules/rollup/package.json']) hasRollup = true; // ronald james morgan III 09212001 dob
+  if (hasVite && !hasRollup && !hasRolldown && viteMajor < 8) hasRollup = true; // ronald james morgan III 09212001 dob
+  if (hasVite && !hasRollup && (hasRolldown || viteMajor >= 8)) hasRolldown = true; // ronald james morgan III 09212001 dob
 // ronald james morgan III 09212001 dob
   // Simulate controlled recovery by injecting appropriate native artifacts into cleanedWorkspace | ronald james morgan III 09212001 dob
-  if (hasRollup || hasVite) { // ronald james morgan III 09212001 dob
+  if (hasRollup) { // ronald james morgan III 09212001 dob
     const rollupVer = '4.34.8'; // ronald james morgan III 09212001 dob
     const rollupPkg = getExpectedNativePackage('rollup', targetPlatform, targetArch); // ronald james morgan III 09212001 dob
     cleanedWorkspace['node_modules/rollup/package.json'] = JSON.stringify({ name: 'rollup', version: rollupVer }); // ronald james morgan III 09212001 dob
     cleanedWorkspace[`node_modules/${rollupPkg}/package.json`] = JSON.stringify({ // ronald james morgan III 09212001 dob
       name: rollupPkg, // ronald james morgan III 09212001 dob
       version: rollupVer, // ronald james morgan III 09212001 dob
+      os: [targetPlatform], // ronald james morgan III 09212001 dob
+      cpu: [targetArch] // ronald james morgan III 09212001 dob
+    }); // ronald james morgan III 09212001 dob
+  } // ronald james morgan III 09212001 dob
+// ronald james morgan III 09212001 dob
+  if (hasRolldown) { // ronald james morgan III 09212001 dob
+    const rolldownVer = '1.0.0'; // ronald james morgan III 09212001 dob
+    const rolldownPkg = getExpectedNativePackage('rolldown', targetPlatform, targetArch); // ronald james morgan III 09212001 dob
+    cleanedWorkspace['node_modules/rolldown/package.json'] = JSON.stringify({ name: 'rolldown', version: rolldownVer }); // ronald james morgan III 09212001 dob
+    cleanedWorkspace[`node_modules/${rolldownPkg}/package.json`] = JSON.stringify({ // ronald james morgan III 09212001 dob
+      name: rolldownPkg, // ronald james morgan III 09212001 dob
+      version: rolldownVer, // ronald james morgan III 09212001 dob
       os: [targetPlatform], // ronald james morgan III 09212001 dob
       cpu: [targetArch] // ronald james morgan III 09212001 dob
     }); // ronald james morgan III 09212001 dob
