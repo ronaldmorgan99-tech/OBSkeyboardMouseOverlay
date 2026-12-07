@@ -2466,11 +2466,20 @@ jobs:
             }
 
             $nativeDir = "node_modules/$ExpectedNativePkg"
+            if (-not (Test-Path "$nativeDir/package.json")) {
+              if (Test-Path "$ParentPath/node_modules/$ExpectedNativePkg/package.json") {
+                $nativeDir = "$ParentPath/node_modules/$ExpectedNativePkg"
+              } elseif (Test-Path "node_modules/vite/node_modules/$ExpectedNativePkg/package.json") {
+                $nativeDir = "node_modules/vite/node_modules/$ExpectedNativePkg"
+              }
+            }
             $isNativeDirPresent = (Test-Path $nativeDir) -or (Test-Path "$nativeDir/package.json")
 
             $isBinaryPresent = $false
             if ($ExpectedBinaryName -ne "") {
-              if (Test-Path "node_modules/$PackageName/$ExpectedBinaryName") { $isBinaryPresent = $true }
+              if (Test-Path "$ParentPath/$ExpectedBinaryName") { $isBinaryPresent = $true }
+              elseif (Test-Path "$ParentPath/node/$ExpectedBinaryName") { $isBinaryPresent = $true }
+              elseif (Test-Path "node_modules/$PackageName/$ExpectedBinaryName") { $isBinaryPresent = $true }
               elseif (Test-Path "node_modules/$PackageName/node/$ExpectedBinaryName") { $isBinaryPresent = $true }
               elseif (Test-Path "$nativeDir/$ExpectedBinaryName") { $isBinaryPresent = $true }
             }
@@ -2484,6 +2493,7 @@ jobs:
                 # For standalone executables (e.g. esbuild.exe)
                 $candidateExes = @(
                   "$nativeDir/$ExpectedBinaryName",
+                  "$ParentPath/$ExpectedBinaryName",
                   "node_modules/$PackageName/$ExpectedBinaryName",
                   "node_modules/.bin/$ExpectedBinaryName"
                 )
@@ -2506,9 +2516,9 @@ jobs:
                   } catch {}
                 }
               } elseif ($ArtifactType -eq "PackageLoader") {
-                # For packages that provide a JS loader calling native bindings (e.g. lightningcss, rollup, @tailwindcss/oxide)
+                # For packages that provide a JS/ESM loader calling native bindings (e.g. lightningcss, rollup, rolldown, @tailwindcss/oxide)
                 try {
-                  $null = node -e "try { require('$PackageName'); process.exit(0); } catch(e) { process.exit(1); }" 2>$null
+                  $null = node -e "const m = require('module'); const p = require('path'); const req = m.createRequire(p.resolve('$ParentPath', 'package.json')); try { req('$PackageName'); process.exit(0); } catch(e) { import('$PackageName').then(() => process.exit(0)).catch(() => { try { req('$ExpectedNativePkg'); process.exit(0); } catch(e2) { process.exit(1); } }); }" 2>$null
                   if ($LASTEXITCODE -eq 0) {
                     $isLoadable = $true
                     $nativeArtifactPresent = $true
@@ -2517,7 +2527,7 @@ jobs:
               } else {
                 # Default NodeAddon (e.g. @swc/core, @parcel/watcher)
                 try {
-                  $null = node -e "try { require('$PackageName'); process.exit(0); } catch(e) { try { require('$ExpectedNativePkg'); process.exit(0); } catch(e2) { process.exit(1); } }" 2>$null
+                  $null = node -e "const m = require('module'); const p = require('path'); const req = m.createRequire(p.resolve('$ParentPath', 'package.json')); try { req('$PackageName'); process.exit(0); } catch(e) { try { req('$ExpectedNativePkg'); process.exit(0); } catch(e2) { process.exit(1); } }" 2>$null
                   if ($LASTEXITCODE -eq 0) {
                     $isLoadable = $true
                     $nativeArtifactPresent = $true
@@ -2541,6 +2551,7 @@ jobs:
 
             return [PSCustomObject]@{
               PackageName           = $PackageName
+              ParentPath            = $ParentPath
               InstalledVersion      = $installedVer
               ExpectedNativePkg     = $ExpectedNativePkg
               ExpectedBinaryName    = $ExpectedBinaryName
@@ -2557,19 +2568,109 @@ jobs:
           function Run-All-Native-Integrity-Checks {
             $results = @()
 
-            # 1. Rollup (checked if Vite or Rollup is present)
+            # 1. Rollup & Rolldown (Vite 5-7 uses Rollup; Vite 8+ / rolldown-vite uses Rolldown instead of Rollup)
             $hasVite = (Test-Path "node_modules/vite/package.json")
-            if (-not $hasVite -and (Test-Path "package.json")) {
+            $viteSpec = ""
+            $declaresRollup = $false
+            $declaresRolldown = $false
+            if (Test-Path "package.json") {
               try {
                 $pj = Get-Content "package.json" -Raw | ConvertFrom-Json
-                if (($pj.dependencies -and $pj.dependencies.vite) -or ($pj.devDependencies -and $pj.devDependencies.vite)) {
+                if ($pj.dependencies -and $pj.dependencies.vite) {
                   $hasVite = $true
+                  $viteSpec = [string]$pj.dependencies.vite
+                } elseif ($pj.devDependencies -and $pj.devDependencies.vite) {
+                  $hasVite = $true
+                  $viteSpec = [string]$pj.devDependencies.vite
+                }
+                if (($pj.dependencies -and $pj.dependencies.rollup) -or ($pj.devDependencies -and $pj.devDependencies.rollup)) {
+                  $declaresRollup = $true
+                }
+                if (($pj.dependencies -and $pj.dependencies.rolldown) -or ($pj.devDependencies -and $pj.devDependencies.rolldown)) {
+                  $declaresRolldown = $true
                 }
               } catch {}
             }
-            $hasRollup = (Test-Path "node_modules/rollup/package.json")
-            if ($hasVite -or $hasRollup) {
-              $res = Test-Native-Module-Integrity -PackageName "rollup" -ExpectedNativePkg "@rollup/rollup-win32-x64-msvc" -ExpectedBinaryName "rollup.win32-x64-msvc.node" -ArtifactType "PackageLoader"
+
+            $rollupParentPath = ""
+            if (Test-Path "node_modules/rollup/package.json") {
+              $rollupParentPath = "node_modules/rollup"
+            } elseif (Test-Path "node_modules/vite/node_modules/rollup/package.json") {
+              $rollupParentPath = "node_modules/vite/node_modules/rollup"
+            }
+            $hasRollup = ($rollupParentPath -ne "") -or $declaresRollup
+
+            $rolldownParentPath = ""
+            if (Test-Path "node_modules/rolldown/package.json") {
+              $rolldownParentPath = "node_modules/rolldown"
+            } elseif (Test-Path "node_modules/vite/node_modules/rolldown/package.json") {
+              $rolldownParentPath = "node_modules/vite/node_modules/rolldown"
+            }
+            $hasRolldown = ($rolldownParentPath -ne "") -or $declaresRolldown
+
+            # Only require Rollup for Vite if installed Vite actually depends on Rollup (skip for Vite 8+ / Rolldown)
+            $viteRequiresRollup = $false
+            $viteRequiresRolldown = $false
+            if ($hasVite) {
+              if (Test-Path "node_modules/vite/package.json") {
+                try {
+                  $vitePkg = Get-Content "node_modules/vite/package.json" -Raw | ConvertFrom-Json
+                  $viteVerStr = [string]$vitePkg.version
+                  $viteMajor = 0
+                  if ($viteVerStr -match '^(\\d+)') { $viteMajor = [int]$Matches[1] }
+                  if ($vitePkg.dependencies) {
+                    $viteDepNames = @($vitePkg.dependencies.PSObject.Properties.Name)
+                    if ($viteDepNames -contains 'rollup') {
+                      $viteRequiresRollup = $true
+                    }
+                    if ($viteDepNames -contains 'rolldown') {
+                      $viteRequiresRolldown = $true
+                    }
+                    if (-not $viteRequiresRollup -and -not $hasRollup) {
+                      Write-Host "[NativeCheck] Vite v$viteVerStr detected without Rollup dependency (Rolldown/Vite 8+); skipping Rollup check." -ForegroundColor Gray
+                    }
+                  } elseif ($viteMajor -lt 8 -and -not $hasRolldown) {
+                    $viteRequiresRollup = $true
+                  }
+                } catch {
+                  if (-not $hasRolldown) { $viteRequiresRollup = $true }
+                }
+              } elseif (-not $hasRolldown) {
+                $viteSpecMajor = 0
+                if ($viteSpec -match '(\\d+)') { $viteSpecMajor = [int]$Matches[1] }
+                if ($viteSpecMajor -eq 0 -or $viteSpecMajor -lt 8) {
+                  $viteRequiresRollup = $true
+                }
+              }
+            }
+
+            if ($hasRollup -or $viteRequiresRollup) {
+              $rPath = if ($rollupParentPath -ne "") { $rollupParentPath } else { "node_modules/rollup" }
+              $res = Test-Native-Module-Integrity -PackageName "rollup" -ExpectedNativePkg "@rollup/rollup-win32-x64-msvc" -ExpectedBinaryName "rollup.win32-x64-msvc.node" -ArtifactType "PackageLoader" -ParentPath $rPath
+              if ($null -ne $res -and $res -is [PSCustomObject] -and -not [string]::IsNullOrWhiteSpace([string]$res.PackageName)) {
+                $results += $res
+              }
+            }
+
+            if ($hasRolldown -or $viteRequiresRolldown) {
+              $rdPath = if ($rolldownParentPath -ne "") { $rolldownParentPath } else { "node_modules/rolldown" }
+              $rdNativePkg = "@rolldown/binding-win32-x64-msvc"
+              if (Test-Path "$rdPath/package.json") {
+                try {
+                  $rdPkg = Get-Content "$rdPath/package.json" -Raw | ConvertFrom-Json
+                  if ($rdPkg.optionalDependencies) {
+                    $optNames = @($rdPkg.optionalDependencies.PSObject.Properties.Name)
+                    $winMsvc = $optNames | Where-Object { $_ -like '*win32*x64*msvc*' } | Select-Object -First 1
+                    $winAny = $optNames | Where-Object { $_ -like '*win32*x64*' } | Select-Object -First 1
+                    if (-not [string]::IsNullOrWhiteSpace($winMsvc)) {
+                      $rdNativePkg = [string]$winMsvc
+                    } elseif (-not [string]::IsNullOrWhiteSpace($winAny)) {
+                      $rdNativePkg = [string]$winAny
+                    }
+                  }
+                } catch {}
+              }
+              $res = Test-Native-Module-Integrity -PackageName "rolldown" -ExpectedNativePkg $rdNativePkg -ExpectedBinaryName "rolldown-binding.win32-x64-msvc.node" -ArtifactType "PackageLoader" -ParentPath $rdPath
               if ($null -ne $res -and $res -is [PSCustomObject] -and -not [string]::IsNullOrWhiteSpace([string]$res.PackageName)) {
                 $results += $res
               }
@@ -2648,10 +2749,20 @@ jobs:
                 if ($null -ne $fail -and -not [string]::IsNullOrWhiteSpace($fail.ExpectedNativePkg)) {
                   $targetNativePkg = $fail.ExpectedNativePkg
                   $parentPkg = $fail.PackageName
+                  $parentDir = if (-not [string]::IsNullOrWhiteSpace([string]$fail.ParentPath)) { [string]$fail.ParentPath } else { "node_modules/$parentPkg" }
                   $targetVer = ""
-                  if (-not [string]::IsNullOrWhiteSpace($parentPkg) -and (Test-Path "node_modules/$parentPkg/package.json")) {
+                  if (-not [string]::IsNullOrWhiteSpace($parentDir) -and (Test-Path "$parentDir/package.json")) {
                     try {
-                      $targetVer = (Get-Content "node_modules/$parentPkg/package.json" -Raw | ConvertFrom-Json).version
+                      $parentJson = Get-Content "$parentDir/package.json" -Raw | ConvertFrom-Json
+                      if ($parentJson.optionalDependencies -and ($parentJson.optionalDependencies.PSObject.Properties.Name -contains $targetNativePkg)) {
+                        $optVer = ([string]$parentJson.optionalDependencies.$targetNativePkg).Trim()
+                        if ($optVer -match '^[~^]?\\d+\\.\\d+\\.\\d+') {
+                          $targetVer = $optVer -replace '^[~^]', ''
+                        }
+                      }
+                      if ([string]::IsNullOrWhiteSpace($targetVer) -and $parentJson.version) {
+                        $targetVer = [string]$parentJson.version
+                      }
                     } catch {}
                   }
                   if (-not [string]::IsNullOrWhiteSpace($targetVer) -and $targetVer -ne "not installed") {
