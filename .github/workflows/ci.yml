@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+env:
+  NODE_OPTIONS: "--no-deprecation"
+
+jobs:
+  test-and-build:
+    name: Lint, Test & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+
+      - name: Detect Repository Mode
+        id: repo_mode
+        run: |
+          IS_SELF_BUILDER=false
+          IS_WORKER_REPO=false
+          if [ -f "server/workerManager.ts" ]; then
+            IS_WORKER_REPO=true
+          fi
+          if [ -f "server/workerManager.ts" ] && [ -f "src/components/WindowsBuilderModal.tsx" ] && [ -f "package.json" ]; then
+            if node -e 'const p = JSON.parse(require("fs").readFileSync("package.json", "utf8")); process.exit(p.name === "universal-exe-builder" ? 0 : 1);'; then
+              IS_SELF_BUILDER=true
+            fi
+          fi
+          echo "is_self_builder=$IS_SELF_BUILDER" >> "$GITHUB_OUTPUT"
+          echo "is_worker_repo=$IS_WORKER_REPO" >> "$GITHUB_OUTPUT"
+          echo "Detected mode: is_worker_repo=$IS_WORKER_REPO, is_self_builder=$IS_SELF_BUILDER"
+
+      - name: Install Dependencies
+        if: steps.repo_mode.outputs.is_self_builder == 'true' || steps.repo_mode.outputs.is_worker_repo == 'false'
+        run: |
+          if [ -f "package.json" ]; then
+            bun install --frozen-lockfile || bun install
+          else
+            echo "No package.json found, skipping Bun dependency install"
+          fi
+
+      - name: Type Check & Lint
+        run: |
+          if [ "${{ steps.repo_mode.outputs.is_self_builder }}" = "true" ]; then
+            node -e '
+              const fs = require("fs");
+              const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+              const deps = pkg.dependencies || {};
+              const devDeps = pkg.devDependencies || {};
+              const required = [
+                "jszip",
+                "@google-cloud/storage",
+                "yaml",
+                "@tauri-apps/plugin-dialog",
+                "@tauri-apps/plugin-fs",
+                "@tauri-apps/plugin-http",
+                "express",
+                "@google/genai",
+                "esbuild",
+                "tsx",
+                "@types/express",
+                "@types/node"
+              ];
+              const missing = required.filter(k => !deps[k] && !devDeps[k]);
+              if (missing.length > 0) process.exit(2);
+            ' || bun add jszip@^3.10.1 @google-cloud/storage@^8.0.1 yaml@^2.8.3 @tauri-apps/plugin-dialog@~2.7.2 @tauri-apps/plugin-fs@~2.5.1 @tauri-apps/plugin-http@~2.5.9 express@^4.21.2 @google/genai@^2.4.0 esbuild@^0.25.0 tsx@^4.21.0 @types/express@^4.17.21 @types/node@^22.14.0
+            trap 'rm -f .tsconfig.ci.json' EXIT
+            printf '{"extends":"./tsconfig.json","include":["src","server","server.ts","scripts","tests","vite.config.ts"],"exclude":["node_modules","dist","dist-server","src-tauri","app","lib","pages","components",".next","next.config.*","next-env.d.ts"]}\n' > .tsconfig.ci.json
+            bunx tsc --noEmit -p .tsconfig.ci.json
+          elif [ "${{ steps.repo_mode.outputs.is_worker_repo }}" = "true" ]; then
+            echo "External target project detected on windows-build-worker; skipping worker-only server.ts type check (EXE builds run via windows-build.yml)."
+          elif [ -f "package.json" ] && grep -q '"lint"' package.json; then
+            bun run lint
+          else
+            echo "No lint script configured, skipping"
+          fi
+
+      - name: Run Test Suite
+        run: |
+          if [ "${{ steps.repo_mode.outputs.is_self_builder }}" = "true" ] && [ -f "tests/run-all.ts" ] && grep -q '"test"' package.json; then
+            bun run test
+          else
+            echo "Skipping worker test suite for non-self-builder project"
+          fi
+
+      - name: Build Web Application & Server Bundles
+        run: |
+          if [ "${{ steps.repo_mode.outputs.is_self_builder }}" = "true" ]; then
+            bun run build
+          elif [ "${{ steps.repo_mode.outputs.is_worker_repo }}" = "true" ]; then
+            echo "External target project detected on windows-build-worker; skipping Ubuntu worker bundle build (native EXE build runs via windows-build.yml)."
+          elif [ -f "package.json" ] && grep -q '"build"' package.json; then
+            bun run build
+          else
+            echo "No build script configured, skipping"
+          fi

@@ -1,0 +1,78 @@
+name: Release Tauri Windows
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release Tag (e.g. v1.0.0)'
+        required: false
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+  actions: write
+
+env:
+  NODE_OPTIONS: "--no-deprecation"
+
+jobs:
+  release-windows:
+    name: Build Windows Desktop EXE
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Rust Cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install Frontend Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build Web Application
+        run: bun run build
+
+      - name: Build and Package Tauri Windows App
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name || inputs.release_tag }}
+          releaseName: 'Universal EXE Builder ${{ github.ref_name || inputs.release_tag }}'
+          releaseBody: 'Automated release build of Universal EXE Builder for Windows.'
+          releaseDraft: false
+          prerelease: false
+          args: --verbose
+
+      - name: Upload Windows Artifacts
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: universal-exe-builder-windows
+          path: |
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/*.exe
+          retention-days: 1
+          if-no-files-found: warn
